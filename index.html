@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中興大腸圈 POS 測試版</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --panel: #111827;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f97316;
+      --accent-2: #22c55e;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 700; font-size: 18px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    button.green { background: var(--accent-2); border-color: var(--accent-2); color: #052e16; font-weight: 700; }
+    main {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .item .name { font-weight: 700; font-size: 16px; }
+    .item .price { color: #fdba74; font-size: 14px; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .order-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow: auto; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .total { font-size: 24px; font-weight: 800; color: #4ade80; text-align: right; }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">中興大腸圈 POS（測試版）</div>
+    <div class="controls">
+      <button id="modeTakeout" class="active" onclick="setMode('takeout')">外帶</button>
+      <button id="modeUber" onclick="setMode('uber')">Uber Eats</button>
+      <button onclick="toggleFullscreen()">全螢幕</button>
+      <button onclick="exportCSV()">匯出 CSV</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="grid" id="menuGrid"></div>
+    </section>
+
+    <aside class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>單號 #<span id="orderNo">001</span></strong>
+        <span class="muted" id="todayStats">今日 0 單 / $0</span>
+      </div>
+
+      <div class="order-list" id="orderList"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="addNote('不加芹菜')">不加芹菜</button>
+        <button onclick="addNote('要辣')">要辣</button>
+        <button onclick="addNote('切小塊')">切小塊</button>
+      </div>
+      <input id="noteInput" placeholder="備註（例如：不加芹菜、湯分開）" />
+
+      <div style="display:flex;gap:8px;">
+        <input id="customAmount" type="number" placeholder="切金額 / 自訂金額" />
+        <button onclick="addCustom()">加入金額</button>
+      </div>
+
+      <div class="total">合計 $<span id="orderTotal">0</span></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button onclick="clearOrder()">清空本單</button>
+        <button class="green" onclick="checkout()">完成結帳</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const MENU = [
+      { id: 1, name: "大腸圈", price: 80, uber: 105 },
+      { id: 2, name: "嘴邊肉", price: 90, uber: 118 },
+      { id: 3, name: "肝連", price: 80, uber: 105 },
+      { id: 4, name: "豬舌", price: 90, uber: 118 },
+      { id: 5, name: "油豆腐", price: 30, uber: 40 },
+      { id: 6, name: "蘿蔔湯", price: 40, uber: 52 }
+    ];
+
+    const KEY = "pos_test_orders_v1";
+    let mode = "takeout";
+    let current = [];
+    let orders = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+    function setMode(next) {
+      mode = next;
+      document.getElementById("modeTakeout").classList.toggle("active", mode === "takeout");
+      document.getElementById("modeUber").classList.toggle("active", mode === "uber");
+      renderMenu();
+      renderOrder();
+    }
+
+    function getPrice(item) {
+      return mode === "uber" ? item.uber : item.price;
+    }
+
+    function renderMenu() {
+      const el = document.getElementById("menuGrid");
+      el.innerHTML = MENU.map(m => `
+        <button class="item" onclick="addItem(${m.id})">
+          <span class="name">${m.name}</span>
+          <span class="price">$${getPrice(m)}（${mode === "uber" ? "Uber" : "外帶"}）</span>
+        </button>
+      `).join("");
+    }
+
+    function addItem(id) {
+      const found = MENU.find(m => m.id === id);
+      if (!found) return;
+      current.push({ name: found.name, price: getPrice(found) });
+      renderOrder();
+    }
+
+    function addCustom() {
+      const val = Number(document.getElementById("customAmount").value);
+      if (!val || val <= 0) return;
+      current.push({ name: "切盤/自訂金額", price: val });
+      document.getElementById("customAmount").value = "";
+      renderOrder();
+    }
+
+    function addNote(text) {
+      const input = document.getElementById("noteInput");
+      input.value = input.value ? `${input.value}、${text}` : text;
+    }
+
+    function removeIdx(i) {
+      current.splice(i, 1);
+      renderOrder();
+    }
+
+    function clearOrder() {
+      current = [];
+      document.getElementById("noteInput").value = "";
+      renderOrder();
+    }
+
+    function renderOrder() {
+      const list = document.getElementById("orderList");
+      list.innerHTML = current.length
+        ? current.map((c, i) => `
+            <div class="row">
+              <span>${c.name}</span>
+              <span>$${c.price} <button onclick="removeIdx(${i})" style="padding:2px 6px;">✕</button></span>
+            </div>
+          `).join("")
+        : `<div class="muted">尚未點餐</div>`;
+
+      const sum = current.reduce((a, b) => a + b.price, 0);
+      document.getElementById("orderTotal").textContent = sum;
+      document.getElementById("orderNo").textContent = String(orders.length + 1).padStart(3, "0");
+
+      const todaySum = orders.reduce((a, b) => a + b.total, 0);
+      document.getElementById("todayStats").textContent = `今日 ${orders.length} 單 / $${todaySum}`;
+    }
+
+    function checkout() {
+      if (!current.length) return;
+      const total = current.reduce((a, b) => a + b.price, 0);
+      const note = document.getElementById("noteInput").value.trim();
+      orders.push({
+        no: orders.length + 1,
+        time: new Date().toLocaleString("zh-TW"),
+        mode,
+        total,
+        note,
+        items: current.map(i => `${i.name}($${i.price})`).join(" / ")
+      });
+      localStorage.setItem(KEY, JSON.stringify(orders));
+      clearOrder();
+      alert(`已結帳 $${total}`);
+    }
+
+    function exportCSV() {
+      const header = "單號,時間,通路,金額,備註,明細\n";
+      const rows = orders.map(o =>
+        [o.no, o.time, o.mode, o.total, o.note || "", o.items]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      ).join("\n");
+      const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pos_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    renderMenu();
+    renderOrder();
+  </script>
+</body>
+</html>
