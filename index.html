@@ -53,7 +53,6 @@
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden flex flex-col text-slate-900 select-none">
-  <!-- 頂部導覽列 -->
   <header class="bg-slate-900 text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shrink-0 shadow">
@@ -104,17 +103,13 @@
     </div>
   </header>
 
-  <!-- 主內容區 -->
   <main class="flex-1 min-h-0 overflow-hidden relative">
-    <!-- 1. 點餐作業 -->
     <section id="view-pos" class="h-full w-full flex overflow-hidden">
-      <!-- 左側菜單 -->
       <div class="flex-1 min-w-0 flex flex-col bg-slate-100 border-r border-slate-200">
         <div id="category-tabs" class="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
         <div id="menu-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 content-start"></div>
       </div>
 
-      <!-- 右側點單明細與結帳 -->
       <aside class="w-[44%] min-w-[290px] max-w-[460px] bg-white flex flex-col h-full shrink-0">
         <div class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 shrink-0">
           <div class="flex items-center gap-1.5 min-w-0">
@@ -142,7 +137,6 @@
 
         <div id="cart-items-container" class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/50"></div>
 
-        <!-- 底部找零與結帳 -->
         <div class="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
           <div class="grid grid-cols-5 gap-1.5">
             <button type="button" onclick="setReceivedExact()" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">剛好</button>
@@ -178,7 +172,6 @@
       </aside>
     </section>
 
-    <!-- 2. 營收統計與毛利率規劃 -->
     <section id="view-history" class="hidden h-full w-full overflow-y-auto p-4 space-y-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -209,7 +202,6 @@
         <div id="long-term-margin-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
       </div>
 
-      <!-- KPI 卡片 -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-4">
           <div class="text-xs font-bold text-slate-500">區間營收（原價）</div>
@@ -233,7 +225,6 @@
         </div>
       </div>
 
-      <!-- 進貨登記 -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -248,6 +239,1122 @@
         <div id="purchases-list" class="space-y-1.5"></div>
       </div>
 
-      <!-- 品項排行與訂單明細 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-white rounded-2xl border border
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-black text-sm text-slate-900">各品項銷售份數統計</h3>
+            <span class="text-xs text-slate-400">點擊可看明細</span>
+          </div>
+          <div id="item-sales-ranking" class="space-y-2"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-black text-sm text-slate-900">訂單紀錄明細</h3>
+            <span class="text-xs text-slate-400">點擊可重印收據</span>
+          </div>
+          <div id="orders-history-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-menu" class="hidden h-full w-full overflow-y-auto p-4 bg-slate-100">
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-black text-base text-slate-900">菜單與 Uber Eats 價格管理</h2>
+            <p class="text-xs text-slate-500">可單獨調整店內原價與 Uber Eats 平台售價</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="resetDefaultMenu()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+              恢復預設菜單
+            </button>
+            <button type="button" onclick="openMenuFormModal(null)" class="px-3.5 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black">
+              + 新增品項
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-4">品名</th>
+                <th class="py-2.5 px-4">分類</th>
+                <th class="py-2.5 px-4">店內原價</th>
+                <th class="py-2.5 px-4">Uber 售價</th>
+                <th class="py-2.5 px-4">主打</th>
+                <th class="py-2.5 px-4 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="menu-manage-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="note-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="note-modal-title" class="font-black text-sm">設定備註</h3>
+        <button type="button" onclick="closeNoteModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 space-y-3">
+        <div id="quick-note-tags" class="flex flex-wrap gap-2"></div>
+        <input id="custom-note-input" type="text" placeholder="自訂備註（例如：少醬、切小塊）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none" />
+      </div>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="saveNoteModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">儲存備註</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="custom-cut-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h3 id="custom-cut-title" class="font-black text-sm">指定切金額</h3>
+        <button type="button" onclick="closeCustomCutModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-3 overflow-y-auto flex-1 overscroll-contain space-y-2.5">
+        <div id="custom-cut-name-section" class="hidden space-y-1.5">
+          <input id="custom-cut-name-input" type="text" placeholder="輸入客製切盤名稱" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setCustomCutName('綜合黑白切')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">綜合黑白切</button>
+            <button type="button" onclick="setCustomCutName('內臟拼盤')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">內臟拼盤</button>
+            <button type="button" onclick="setCustomCutName('小菜拼盤')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">小菜拼盤</button>
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5 rounded-2xl border-2 border-amber-400 bg-amber-50 flex items-center justify-between">
+          <span class="text-xs font-black text-amber-900">客人指定金額</span>
+          <span class="font-mono-num font-black text-2xl text-orange-600">NT$ <span id="custom-cut-amount-display">0</span></span>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button type="button" onclick="setCustomCutQuickAmount(50)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$50</button>
+          <button type="button" onclick="setCustomCutQuickAmount(80)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$80</button>
+          <button type="button" onclick="setCustomCutQuickAmount(100)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$100</button>
+          <button type="button" onclick="setCustomCutQuickAmount(120)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$120</button>
+          <button type="button" onclick="setCustomCutQuickAmount(150)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$150</button>
+          <button type="button" onclick="setCustomCutQuickAmount(200)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$200</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="pressCutKey('7')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">7</button>
+          <button type="button" onclick="pressCutKey('8')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">8</button>
+          <button type="button" onclick="pressCutKey('9')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">9</button>
+          <button type="button" onclick="pressCutKey('4')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">4</button>
+          <button type="button" onclick="pressCutKey('5')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">5</button>
+          <button type="button" onclick="pressCutKey('6')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">6</button>
+          <button type="button" onclick="pressCutKey('1')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">1</button>
+          <button type="button" onclick="pressCutKey('2')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">2</button>
+          <button type="button" onclick="pressCutKey('3')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">3</button>
+          <button type="button" onclick="pressCutKey('C')" class="py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm">清除</button>
+          <button type="button" onclick="pressCutKey('0')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">0</button>
+          <button type="button" onclick="pressCutKey('BACK')" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
+        </div>
+        <div id="custom-cut-quick-notes" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeCustomCutModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="confirmCustomCutAdd()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-black">加入點單</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="purchase-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h3 class="font-black text-sm">進貨成本計算機</h3>
+        <button type="button" onclick="closePurchaseModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-3 overflow-y-auto flex-1 overscroll-contain space-y-2.5">
+        <input id="purchase-modal-name" type="text" placeholder="進貨項目（例如：大腸、嘴邊肉、油豆腐）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+        <div class="flex items-center gap-1.5">
+          <input id="new-purchase-preset-input" type="text" placeholder="新增快捷選項..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+          <button type="button" onclick="addPurchasePreset()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ 存為快捷</button>
+        </div>
+        <div id="purchase-modal-presets" class="flex flex-wrap gap-1.5"></div>
+        <div class="px-3.5 py-2.5 rounded-2xl border-2 border-rose-400 bg-rose-50 flex items-center justify-between">
+          <span class="text-xs font-black text-rose-900">進貨金額</span>
+          <span class="font-mono-num font-black text-2xl text-rose-600">NT$ <span id="purchase-amount-display">0</span></span>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button type="button" onclick="setPurchaseQuickAmount(500)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$500</button>
+          <button type="button" onclick="setPurchaseQuickAmount(1000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(1500)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1500</button>
+          <button type="button" onclick="setPurchaseQuickAmount(2000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$2000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(3000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$3000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(5000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$5000</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="pressPurchaseKey('7')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">7</button>
+          <button type="button" onclick="pressPurchaseKey('8')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">8</button>
+          <button type="button" onclick="pressPurchaseKey('9')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">9</button>
+          <button type="button" onclick="pressPurchaseKey('4')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">4</button>
+          <button type="button" onclick="pressPurchaseKey('5')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">5</button>
+          <button type="button" onclick="pressPurchaseKey('6')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">6</button>
+          <button type="button" onclick="pressPurchaseKey('1')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">1</button>
+          <button type="button" onclick="pressPurchaseKey('2')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">2</button>
+          <button type="button" onclick="pressPurchaseKey('3')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">3</button>
+          <button type="button" onclick="pressPurchaseKey('C')" class="py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm">清除</button>
+          <button type="button" onclick="pressPurchaseKey('0')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">0</button>
+          <button type="button" onclick="pressPurchaseKey('BACK')" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
+        </div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+        <button type="button" onclick="closePurchaseModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="confirmPurchaseModal()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black">確認登記</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="item-detail-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="item-detail-title" class="font-black text-sm">品項銷售明細</h3>
+          <p id="item-detail-summary" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" onclick="closeItemDetailModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div id="item-detail-list" class="p-3 overflow-y-auto flex-1 space-y-2"></div>
+    </div>
+  </div>
+
+  <div id="menu-form-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="menu-form-title" class="font-black text-sm">編輯餐點</h3>
+        <button type="button" onclick="closeMenuFormModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input id="edit-item-id" type="hidden" />
+        <div>
+          <label class="text-xs font-bold text-slate-600">品名</label>
+          <input id="item-name-input" type="text" placeholder="例如：大腸圈、嘴邊肉、綜合切盤" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">分類</label>
+          <select id="item-category-input" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">
+            <option value="主食">主食</option>
+            <option value="小菜">小菜</option>
+            <option value="湯類">湯類</option>
+            <option value="客製化">客製化</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-slate-600">店內原價</label>
+            <input id="item-price-input" type="number" oninput="autoFillUberPriceOnInput()" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono-num" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Uber 售價</label>
+            <input id="item-uber-price-input" type="number" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono-num" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-700">
+          <input id="item-popular-input" type="checkbox" class="rounded" />
+          設為熱門主打
+        </label>
+      </div>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closeMenuFormModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">取消</button>
+        <button type="button" onclick="saveMenuItem()" class="px-4 py-1.5 rounded-xl bg-orange-500 text-white text-xs font-black">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="order-num-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-black text-sm">設定取餐號碼</h3>
+        <button type="button" onclick="closeOrderNumModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input id="order-num-input" type="number" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-center font-mono-num font-black text-xl" />
+        <button type="button" onclick="resetOrderNumberToOne()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">重設為 #001</button>
+      </div>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closeOrderNumModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">取消</button>
+        <button type="button" onclick="saveOrderNumber()" class="px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receipt-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
+    <div class="bg-white rounded-2xl w-full max-w-xs max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between no-print">
+        <h3 class="font-black text-sm">58mm 出單預覽</h3>
+        <button type="button" onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 bg-slate-100 flex justify-center">
+        <div id="printable-receipt" class="bg-white w-[58mm] p-3 text-xs font-mono-num shadow border border-slate-200"></div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 no-print">
+        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">瀏覽器列印</button>
+        <button type="button" onclick="closeReceiptModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
+
+  <script>
+    const CATEGORIES = ['全部', '主食', '小菜', '湯類', '客製化'];
+    const QUICK_NOTES = ['加辣', '小辣', '不加芹菜', '不加薑絲', '醬油膏分開', '切小塊一點'];
+
+    const STORAGE_KEYS = {
+      MENU: 'zx_pos_menu_v3',
+      HISTORY: 'zx_pos_history_v1',
+      PURCHASES: 'zx_pos_purchases_v1',
+      PURCHASE_PRESETS: 'zx_pos_purchase_presets_v1',
+      ORDER_NUM: 'zx_pos_order_num_v1',
+      TARGET_MARGIN: 'zx_pos_target_margin_v1'
+    };
+
+    const UBER_EXACT_OVERRIDES = {
+      '大腸圈': 85,
+      '嘴巴肉': 95,
+      '肝連': 95,
+      '米苔目湯': 70,
+      '油豆腐': 45,
+      '龍鳳腿': 25
+    };
+
+    const DEFAULT_MENU = [
+      { id: 'm1', name: '大腸圈', price: 60, uberPrice: 85, category: '主食', popular: true },
+      { id: 'm2', name: '米苔目湯', price: 45, uberPrice: 70, category: '主食', popular: false },
+      { id: 'm3', name: '米苔目乾(辣)', price: 45, uberPrice: 65, category: '主食', popular: false },
+      { id: 'm4', name: '米苔目乾(不辣)', price: 45, uberPrice: 65, category: '主食', popular: false },
+      { id: 'm5', name: '切仔米粉湯', price: 45, uberPrice: 65, category: '主食', popular: false },
+      { id: 'm6', name: '燒賣', price: 20, uberPrice: 30, category: '主食', popular: false },
+      { id: 'm7', name: '龍鳳腿', price: 20, uberPrice: 25, category: '主食', popular: false },
+      { id: 'm8', name: '豆干包', price: 20, uberPrice: 30, category: '主食', popular: false },
+      { id: 'm9', name: '燒賣/龍鳳腿/豆干包(任選3顆)', price: 50, uberPrice: 70, category: '主食', popular: true },
+      { id: 's1', name: '大腸頭', price: 70, uberPrice: 95, category: '小菜', popular: false },
+      { id: 's2', name: '大腸', price: 70, uberPrice: 95, category: '小菜', popular: true },
+      { id: 's3', name: '粉腸', price: 60, uberPrice: 85, category: '小菜', popular: false },
+      { id: 's4', name: '嘴巴肉', price: 60, uberPrice: 95, category: '小菜', popular: true },
+      { id: 's5', name: '肝連', price: 60, uberPrice: 95, category: '小菜', popular: true },
+      { id: 's6', name: '三層肉', price: 60, uberPrice: 85, category: '小菜', popular: false },
+      { id: 's7', name: '豬心', price: 60, uberPrice: 85, category: '小菜', popular: true },
+      { id: 's8', name: '豬舌', price: 60, uberPrice: 85, category: '小菜', popular: false },
+      { id: 's9', name: '豬肚帶', price: 30, uberPrice: 45, category: '小菜', popular: true },
+      { id: 's10', name: '豬肺', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's11', name: '豬皮', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's12', name: '軟管', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's13', name: '硬管', price: 30, uberPrice: 45, category: '小菜', popular: true },
+      { id: 's14', name: '手工甜不辣', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's15', name: '吉古拉', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's16', name: '竹輪(厚)', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's17', name: '油豆腐', price: 30, uberPrice: 45, category: '小菜', popular: false },
+      { id: 's18', name: '蘿蔔', price: 30, uberPrice: 45, category: '小菜', popular: true },
+      { id: 's19', name: '豆干', price: 20, uberPrice: 30, category: '小菜', popular: false },
+      { id: 't1', name: '嘴巴肉湯', price: 60, uberPrice: 85, category: '湯類', popular: false },
+      { id: 't2', name: '肝連湯', price: 60, uberPrice: 85, category: '湯類', popular: false },
+      { id: 't3', name: '豬心湯', price: 60, uberPrice: 85, category: '湯類', popular: false },
+      { id: 't4', name: '沙茶大腸豬血湯', price: 45, uberPrice: 65, category: '湯類', popular: true },
+      { id: 't5', name: '蘿蔔湯', price: 35, uberPrice: 50, category: '湯類', popular: false },
+      { id: 't6', name: '吉古拉湯', price: 35, uberPrice: 50, category: '湯類', popular: false }
+    ];
+
+    const DEFAULT_PURCHASE_PRESETS = ['大腸', '嘴邊肉', '肝連', '豬心', '油豆腐', '蘿蔔', '包裝耗材'];
+
+    let menuItems = [];
+    let cart = [];
+    let ordersHistory = [];
+    let purchasesHistory = [];
+    let purchasePresets = [];
+    let currentCategory = '全部';
+    let currentOrderType = '外帶';
+    let currentOrderNumber = 1;
+    let currentMarginRange = 'day';
+    let targetMarginPercent = 60;
+    let orderNote = '';
+    let activeNoteTarget = null;
+    let tempSelectedNotes = [];
+    let customCutTargetMenu = null;
+    let customCutAmountStr = '';
+    let customCutNotes = [];
+    let purchaseAmountStr = '';
+    let btDevice = null;
+    let btCharacteristic = null;
+    let posInitialized = false;
+
+    function calcDefaultUberPrice(basePrice) {
+      return Math.ceil((basePrice * 1.35) / 5) * 5;
+    }
+
+    function formatOrderNum(num) {
+      return '#' + String(num).padStart(3, '0');
+    }
+
+    function getCategoryBadgeHTML(cat) {
+      const map = {
+        '主食': 'bg-orange-100 text-orange-800',
+        '小菜': 'bg-amber-100 text-amber-800',
+        '湯類': 'bg-emerald-100 text-emerald-800',
+        '客製化': 'bg-purple-100 text-purple-800'
+      };
+      return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${map[cat] || 'bg-slate-100 text-slate-700'}">${cat}</span>`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const color = type === 'success' ? 'bg-emerald-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+      container.innerHTML = `<div class="${color} text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg">${msg}</div>`;
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        container.innerHTML = '';
+      }, 2200);
+    }
+
+    function saveOrderNumToStorage() {
+      try { localStorage.setItem(STORAGE_KEYS.ORDER_NUM, String(currentOrderNumber)); } catch (e) {}
+    }
+
+    function savePurchasesToStorage() {
+      try { localStorage.setItem(STORAGE_KEYS.PURCHASES, JSON.stringify(purchasesHistory)); } catch (e) {}
+    }
+
+    function saveTargetMarginToStorage() {
+      try { localStorage.setItem(STORAGE_KEYS.TARGET_MARGIN, String(targetMarginPercent)); } catch (e) {}
+    }
+
+    function loadInitialData() {
+      try {
+        const rawMenu = localStorage.getItem(STORAGE_KEYS.MENU);
+        const parsed = rawMenu ? JSON.parse(rawMenu) : null;
+        menuItems = Array.isArray(parsed) && parsed.length > 0 ? parsed : JSON.parse(JSON.stringify(DEFAULT_MENU));
+        menuItems = menuItems.map(m => ({
+          ...m,
+          uberPrice: UBER_EXACT_OVERRIDES[m.name] ?? m.uberPrice ?? calcDefaultUberPrice(m.price)
+        }));
+      } catch (e) {
+        menuItems = JSON.parse(JSON.stringify(DEFAULT_MENU));
+      }
+
+      try {
+        const parsedOrders = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+        ordersHistory = Array.isArray(parsedOrders) ? parsedOrders : [];
+      } catch (e) { ordersHistory = []; }
+
+      try {
+        const parsedPurchases = JSON.parse(localStorage.getItem(STORAGE_KEYS.PURCHASES) || '[]');
+        purchasesHistory = Array.isArray(parsedPurchases) ? parsedPurchases : [];
+      } catch (e) { purchasesHistory = []; }
+
+      try {
+        const presets = JSON.parse(localStorage.getItem(STORAGE_KEYS.PURCHASE_PRESETS) || 'null');
+        purchasePresets = Array.isArray(presets) && presets.length ? presets : [...DEFAULT_PURCHASE_PRESETS];
+      } catch (e) { purchasePresets = [...DEFAULT_PURCHASE_PRESETS]; }
+
+      const savedNum = parseInt(localStorage.getItem(STORAGE_KEYS.ORDER_NUM) || '1', 10);
+      currentOrderNumber = !isNaN(savedNum) && savedNum >= 1 ? savedNum : 1;
+
+      const savedMargin = parseFloat(localStorage.getItem(STORAGE_KEYS.TARGET_MARGIN) || '60');
+      targetMarginPercent = !isNaN(savedMargin) && savedMargin > 0 && savedMargin < 100 ? savedMargin : 60;
+    }
+
+    function switchTab(tab) {
+      const views = {
+        pos: document.getElementById('view-pos'),
+        history: document.getElementById('view-history'),
+        menu: document.getElementById('view-menu')
+      };
+      Object.entries(views).forEach(([key, el]) => {
+        if (!el) return;
+        if (key === tab) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+      ['pos', 'history', 'menu'].forEach(key => {
+        const btn = document.getElementById('tab-' + key);
+        if (!btn) return;
+        btn.className = key === tab
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1';
+      });
+      if (tab === 'history') renderHistoryView();
+      if (tab === 'menu') renderMenuManageTable();
+    }
+
+    function setOrderType(type) {
+      currentOrderType = type;
+      const takeBtn = document.getElementById('type-btn-外帶');
+      const uberBtn = document.getElementById('type-btn-Uber Eats');
+      if (takeBtn) {
+        takeBtn.className = type === '外帶'
+          ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+      }
+      if (uberBtn) {
+        uberBtn.className = type === 'Uber Eats'
+          ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+      }
+      updateHeaderAndCartUI();
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('category-tabs');
+      if (!container) return;
+      container.innerHTML = CATEGORIES.map(cat => {
+        const active = currentCategory === cat;
+        return `<button type="button" onclick="selectCategory('${cat}')" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${cat}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      currentCategory = cat;
+      renderCategoryTabs();
+      renderMenuGrid();
+    }
+
+    function initPOS() {
+      if (posInitialized) return;
+      posInitialized = true;
+      loadInitialData();
+      setOrderType('外帶');
+      renderCategoryTabs();
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+      renderHistoryView();
+      syncFullscreenUI();
+    }
+
+    document.addEventListener('DOMContentLoaded', initPOS);
+    if (document.readyState !== 'loading') initPOS();
+    document.addEventListener('fullscreenchange', syncFullscreenUI);
+
+    function syncFullscreenUI() {
+      const isFs = Boolean(document.fullscreenElement);
+      const icon = document.getElementById('fullscreen-icon');
+      const text = document.getElementById('fullscreen-text');
+      if (icon) icon.className = isFs ? 'ph-bold ph-corners-in' : 'ph-bold ph-corners-out';
+      if (text) text.textContent = isFs ? '退出全螢幕' : '全螢幕';
+    }
+
+    async function toggleFullscreenMode() {
+      try {
+        if (!document.fullscreenElement) {
+          if (!document.documentElement.requestFullscreen) {
+            showToast('此環境不支援全螢幕，可改用「加到主畫面」', 'warning');
+            return;
+          }
+          await document.documentElement.requestFullscreen();
+          showToast('已進入全螢幕模式', 'success');
+        } else {
+          await document.exitFullscreen();
+          showToast('已退出全螢幕模式', 'info');
+        }
+      } catch (err) {
+        showToast('若在內嵌框內無法全螢幕，請改用 Chrome 開啟或「加到主畫面」', 'warning');
+      }
+    }
+
+    function getCartItemQtyForMenu(menuId) {
+      return cart.filter(item => !item.isCustomPrice && item.menuId === menuId).reduce((sum, item) => sum + item.qty, 0);
+    }
+
+    function addMenuItemToCart(menuId, delta = 1) {
+      const menuItem = menuItems.find(m => m.id === menuId);
+      if (!menuItem) return;
+      const existingIdx = cart.findIndex(item => !item.isCustomPrice && item.menuId === menuId && (!item.notes || item.notes.length === 0));
+      if (delta < 0) {
+        const targetIdx = cart.findIndex(item => !item.isCustomPrice && item.menuId === menuId);
+        if (targetIdx === -1) return;
+        cart[targetIdx].qty += delta;
+        if (cart[targetIdx].qty <= 0) cart.splice(targetIdx, 1);
+      } else if (existingIdx !== -1) {
+        cart[existingIdx].qty += delta;
+      } else {
+        cart.push({
+          uid: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          menuId: menuItem.id,
+          name: menuItem.name,
+          price: menuItem.price,
+          uberPrice: menuItem.uberPrice !== undefined ? menuItem.uberPrice : calcDefaultUberPrice(menuItem.price),
+          qty: delta,
+          isCustomPrice: false,
+          notes: []
+        });
+      }
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+    }
+
+    function changeCartItemQty(uid, delta) {
+      const idx = cart.findIndex(item => item.uid === uid);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+    }
+
+    function clearCart() {
+      cart = [];
+      orderNote = '';
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+      showToast('已清空目前點單', 'info');
+    }
+
+    function renderMenuGrid() {
+      const grid = document.getElementById('menu-grid');
+      if (!grid) return;
+      const sourceList = Array.isArray(menuItems) && menuItems.length > 0 ? menuItems : DEFAULT_MENU;
+      const filtered = currentCategory === '全部' ? sourceList : sourceList.filter(m => m.category === currentCategory);
+      let html = '';
+      if (currentCategory === '客製化') {
+        html += `<div onclick="openCustomCutModal(null)" class="bg-amber-50 hover:bg-amber-100 border-2 border-dashed border-amber-400 rounded-2xl p-3 flex flex-col justify-between cursor-pointer transition active:scale-[0.98]"><div><div class="flex items-center justify-between gap-1 mb-1"><span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-200 text-amber-900">客製切盤</span><i class="ph-bold ph-knife text-amber-700 text-base"></i></div><div class="font-black text-slate-900 text-sm leading-snug">自訂品項與金額</div><p class="text-[11px] text-amber-800 mt-0.5">客人隨意喊價拼盤</p></div><div class="mt-3 flex items-center justify-end"><span class="px-2.5 py-1 rounded-xl bg-amber-500 text-white font-black text-xs">輸入金額</span></div></div>`;
+      }
+      html += filtered.map(item => {
+        const qtyInCart = getCartItemQtyForMenu(item.id);
+        const uberPrice = item.uberPrice !== undefined ? item.uberPrice : calcDefaultUberPrice(item.price);
+        return `<div class="bg-white rounded-2xl border ${qtyInCart > 0 ? 'border-orange-400 ring-1 ring-orange-300' : 'border-slate-200'} p-3 flex flex-col justify-between shadow-2xs transition relative">${qtyInCart > 0 ? `<span class="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-red-600 text-white font-mono-num font-black text-xs flex items-center justify-center shadow">${qtyInCart}</span>` : ''}<div><div class="flex items-center justify-between gap-1 mb-1">${getCategoryBadgeHTML(item.category)}${item.popular ? '<span class="text-[10px] font-black text-orange-600 flex items-center gap-0.5"><i class="ph-fill ph-fire"></i>主打</span>' : ''}</div><div onclick="addMenuItemToCart('${item.id}', 1)" class="font-black text-slate-900 text-sm leading-snug cursor-pointer">${item.name}</div><div class="flex items-baseline gap-1.5 mt-1"><span class="font-mono-num font-black text-base text-orange-600">$${item.price}</span><span class="font-mono-num text-[11px] font-bold text-emerald-700">Uber $${uberPrice}</span></div></div><div class="mt-2.5 flex items-center justify-between gap-1.5"><button type="button" onclick="openCustomCutModal('${item.id}')" class="px-2 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] active:scale-95 transition">切金額</button><div class="flex items-center gap-1">${qtyInCart > 0 ? `<button type="button" onclick="addMenuItemToCart('${item.id}', -1)" class="w-7 h-7 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-minus text-xs"></i></button>` : ''}<button type="button" onclick="addMenuItemToCart('${item.id}', 1)" class="w-7 h-7 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-plus text-xs"></i></button></div></div></div>`;
+      }).join('');
+      grid.innerHTML = html || '<div class="col-span-full text-center text-slate-400 py-10 text-sm font-bold">此分類尚無餐點</div>';
+    }
+
+    function updateHeaderAndCartUI() {
+      const orderNumStr = formatOrderNum(currentOrderNumber);
+      const headerNum = document.getElementById('header-order-num');
+      if (headerNum) headerNum.textContent = orderNumStr;
+      const badge = document.getElementById('cart-order-badge');
+      if (badge) {
+        badge.textContent = `${orderNumStr} · ${currentOrderType}`;
+        badge.className = currentOrderType === 'Uber Eats' ? 'px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-xs truncate' : 'px-2 py-0.5 rounded bg-orange-100 text-orange-700 font-bold text-xs truncate';
+      }
+      const noteBanner = document.getElementById('order-note-banner');
+      const noteText = document.getElementById('order-note-text');
+      if (noteBanner && noteText) {
+        if (orderNote) { noteBanner.classList.remove('hidden'); noteText.textContent = '整單備註：' + orderNote; }
+        else { noteBanner.classList.add('hidden'); noteText.textContent = ''; }
+      }
+      const container = document.getElementById('cart-items-container');
+      if (container) {
+        if (cart.length === 0) {
+          container.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-400 py-6"><i class="ph ph-shopping-bag-open text-4xl mb-1.5 text-slate-300"></i><p class="font-bold text-sm">尚未點選任何餐點</p><p class="text-xs mt-0.5 text-center px-4">點擊左側菜單加入，或按「切金額」輸入指定價錢</p></div>';
+        } else {
+          container.innerHTML = cart.map(item => {
+            const subtotal = item.price * item.qty;
+            const uberSubtotal = (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
+            const notesHtml = item.notes && item.notes.length > 0 ? `<div class="mt-1 flex flex-wrap gap-1">${item.notes.map(n => `<span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">${n}</span>`).join('')}</div>` : '';
+            return `<div class="p-2.5 rounded-xl border ${item.isCustomPrice ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white'} flex items-start justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-black text-slate-900 text-sm">${item.name}</span>${item.isCustomPrice ? '<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-black">切金額</span>' : ''}</div><div class="text-xs font-mono-num text-slate-500 mt-0.5">$${item.price} × ${item.qty} = <span class="font-bold text-slate-800">$${subtotal}</span>${currentOrderType === 'Uber Eats' ? `<span class="ml-1.5 text-emerald-700 font-bold">(Uber $${uberSubtotal})</span>` : ''}</div>${notesHtml}</div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="openNoteModal('${item.uid}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">${item.notes && item.notes.length ? '改備註' : '+備註'}</button><button type="button" onclick="changeCartItemQty('${item.uid}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">-</button><span class="w-6 text-center font-mono-num font-black text-sm">${item.qty}</span><button type="button" onclick="changeCartItemQty('${item.uid}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">+</button></div></div>`;
+          }).join('');
+        }
+      }
+      const totals = getCartTotals();
+      const qtyEl = document.getElementById('cart-total-qty');
+      const amtEl = document.getElementById('cart-total-amount');
+      const btnAmtEl = document.getElementById('checkout-btn-amount');
+      const uberBadge = document.getElementById('cart-uber-total-badge');
+      if (qtyEl) qtyEl.textContent = String(totals.qty);
+      if (amtEl) amtEl.textContent = '$' + totals.baseTotal;
+      if (btnAmtEl) btnAmtEl.textContent = '($' + totals.baseTotal + ')';
+      if (uberBadge) {
+        if (currentOrderType === 'Uber Eats' && totals.qty > 0) { uberBadge.classList.remove('hidden'); uberBadge.textContent = 'Uber價 $' + totals.uberTotal; }
+        else { uberBadge.classList.add('hidden'); }
+      }
+      updateChangeDisplay();
+    }
+
+    function getCartTotals() {
+      let qty = 0, baseTotal = 0, uberTotal = 0;
+      cart.forEach(item => {
+        qty += item.qty;
+        baseTotal += item.price * item.qty;
+        uberTotal += (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
+      });
+      return { qty, baseTotal, uberTotal };
+    }
+
+    function setReceivedExact() {
+      const totals = getCartTotals();
+      const input = document.getElementById('cash-received-input');
+      if (input) input.value = totals.baseTotal > 0 ? String(totals.baseTotal) : '';
+      updateChangeDisplay();
+    }
+
+    function setReceivedCash(amount) {
+      const input = document.getElementById('cash-received-input');
+      if (input) input.value = String(amount);
+      updateChangeDisplay();
+    }
+
+    function clearReceivedCash() {
+      const input = document.getElementById('cash-received-input');
+      if (input) input.value = '';
+      updateChangeDisplay();
+    }
+
+    function updateChangeDisplay() {
+      const totals = getCartTotals();
+      const input = document.getElementById('cash-received-input');
+      const display = document.getElementById('cash-change-display');
+      if (!input || !display) return;
+      const received = parseFloat(input.value);
+      if (isNaN(received) || totals.baseTotal === 0) {
+        display.textContent = '$0';
+        display.className = 'font-mono-num font-black text-xs text-emerald-600';
+        return;
+      }
+      const change = received - totals.baseTotal;
+      display.textContent = change < 0 ? '-$' + Math.abs(change) : '$' + change;
+      display.className = change < 0 ? 'font-mono-num font-black text-xs text-red-600' : 'font-mono-num font-black text-xs text-emerald-600';
+    }
+
+    function openNoteModal(target) {
+      activeNoteTarget = target;
+      const titleEl = document.getElementById('note-modal-title');
+      const customInput = document.getElementById('custom-note-input');
+      if (target === 'order') {
+        if (titleEl) titleEl.textContent = '設定整單備註';
+        tempSelectedNotes = orderNote ? orderNote.split('、').filter(Boolean) : [];
+      } else {
+        const item = cart.find(c => c.uid === target);
+        if (!item) return;
+        if (titleEl) titleEl.textContent = `設定備註 · ${item.name}`;
+        tempSelectedNotes = [...(item.notes || [])];
+      }
+      if (customInput) customInput.value = '';
+      renderNoteTagButtons('quick-note-tags', tempSelectedNotes, 'toggleTempNoteTag');
+      const modal = document.getElementById('note-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function openOrderNoteModal() { openNoteModal('order'); }
+
+    function closeNoteModal() {
+      const modal = document.getElementById('note-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      activeNoteTarget = null;
+    }
+
+    function renderNoteTagButtons(containerId, selectedList, onClickName) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = QUICK_NOTES.map(tag => `<button type="button" onclick="${onClickName}('${tag}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${selectedList.includes(tag) ? 'bg-red-600 text-white border-red-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">${tag}</button>`).join('');
+    }
+
+    function toggleTempNoteTag(tag) {
+      const idx = tempSelectedNotes.indexOf(tag);
+      if (idx === -1) tempSelectedNotes.push(tag); else tempSelectedNotes.splice(idx, 1);
+      renderNoteTagButtons('quick-note-tags', tempSelectedNotes, 'toggleTempNoteTag');
+    }
+
+    function saveNoteModal() {
+      const customInput = document.getElementById('custom-note-input');
+      const customVal = customInput ? customInput.value.trim() : '';
+      const merged = [...tempSelectedNotes];
+      if (customVal && !merged.includes(customVal)) merged.push(customVal);
+      if (activeNoteTarget === 'order') orderNote = merged.join('、');
+      else if (activeNoteTarget) { const item = cart.find(c => c.uid === activeNoteTarget); if (item) item.notes = merged; }
+      closeNoteModal();
+      updateHeaderAndCartUI();
+    }
+
+    function clearOrderNote() { orderNote = ''; updateHeaderAndCartUI(); }
+
+    function openCustomCutModal(menuId) {
+      customCutTargetMenu = menuId ? menuItems.find(m => m.id === menuId) || null : null;
+      customCutAmountStr = '';
+      customCutNotes = [];
+      const titleEl = document.getElementById('custom-cut-title');
+      const nameSec = document.getElementById('custom-cut-name-section');
+      const nameInput = document.getElementById('custom-cut-name-input');
+      if (customCutTargetMenu) {
+        if (titleEl) titleEl.textContent = `指定切金額 · ${customCutTargetMenu.name}`;
+        if (nameSec) nameSec.classList.add('hidden');
+      } else {
+        if (titleEl) titleEl.textContent = '客製切盤 / 自訂金額';
+        if (nameSec) nameSec.classList.remove('hidden');
+        if (nameInput) nameInput.value = '綜合黑白切';
+      }
+      updateCustomCutAmountDisplay();
+      renderNoteTagButtons('custom-cut-quick-notes', customCutNotes, 'toggleCustomCutNote');
+      const modal = document.getElementById('custom-cut-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function closeCustomCutModal() {
+      const modal = document.getElementById('custom-cut-modal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+
+    function setCustomCutName(name) { const input = document.getElementById('custom-cut-name-input'); if (input) input.value = name; }
+    function setCustomCutQuickAmount(amount) { customCutAmountStr = String(amount); updateCustomCutAmountDisplay(); }
+
+    function pressCutKey(key) {
+      if (key === 'C') customCutAmountStr = '';
+      else if (key === 'BACK') customCutAmountStr = customCutAmountStr.slice(0, -1);
+      else if (customCutAmountStr.length < 6) customCutAmountStr = customCutAmountStr === '0' ? key : customCutAmountStr + key;
+      updateCustomCutAmountDisplay();
+    }
+
+    function updateCustomCutAmountDisplay() { const el = document.getElementById('custom-cut-amount-display'); if (el) el.textContent = customCutAmountStr || '0'; }
+
+    function toggleCustomCutNote(tag) {
+      const idx = customCutNotes.indexOf(tag);
+      if (idx === -1) customCutNotes.push(tag); else customCutNotes.splice(idx, 1);
+      renderNoteTagButtons('custom-cut-quick-notes', customCutNotes, 'toggleCustomCutNote');
+    }
+
+    function confirmCustomCutAdd() {
+      const amount = parseInt(customCutAmountStr, 10);
+      if (!amount || amount <= 0) { showToast('請先輸入切盤金額', 'warning'); return; }
+      let itemName = '客製切盤', menuId = 'custom';
+      if (customCutTargetMenu) { itemName = `${customCutTargetMenu.name} (切$${amount})`; menuId = customCutTargetMenu.id; }
+      else {
+        const nameInput = document.getElementById('custom-cut-name-input');
+        itemName = `${(nameInput && nameInput.value.trim()) || '客製切盤'} (切$${amount})`;
+      }
+      cart.push({ uid: 'cut_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), menuId, name: itemName, price: amount, uberPrice: calcDefaultUberPrice(amount), qty: 1, isCustomPrice: true, notes: [...customCutNotes] });
+      closeCustomCutModal();
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+      showToast(`已加入 ${itemName}`, 'success');
+    }
+
+    function checkoutOrder() {
+      if (cart.length === 0) { showToast('請先點選餐點再結帳', 'warning'); return; }
+      const totals = getCartTotals();
+      const receivedInput = document.getElementById('cash-received-input');
+      const rawReceived = receivedInput ? parseFloat(receivedInput.value) : NaN;
+      const received = !isNaN(rawReceived) ? rawReceived : totals.baseTotal;
+      const change = Math.max(0, received - totals.baseTotal);
+      const now = new Date();
+      const order = {
+        id: 'ord_' + Date.now(),
+        orderNumber: currentOrderNumber,
+        orderNumFormatted: formatOrderNum(currentOrderNumber),
+        orderType: currentOrderType,
+        items: cart.map(c => ({ ...c })),
+        orderNote,
+        totalQty: totals.qty,
+        totalAmount: totals.baseTotal,
+        uberTotalAmount: totals.uberTotal,
+        receivedAmount: received,
+        changeAmount: change,
+        date: now.toISOString().slice(0, 10),
+        time: now.toTimeString().slice(0, 8),
+        timestamp: now.getTime()
+      };
+      ordersHistory.unshift(order);
+      try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(ordersHistory)); } catch (e) {}
+      currentOrderNumber += 1;
+      saveOrderNumToStorage();
+      cart = [];
+      orderNote = '';
+      if (receivedInput) receivedInput.value = '';
+      renderMenuGrid();
+      updateHeaderAndCartUI();
+      renderReceiptPreview(order);
+      openReceiptModal();
+      if (btCharacteristic) printViaBluetoothESC(order).catch(() => {});
+    }
+
+    function renderReceiptPreview(order) {
+      const el = document.getElementById('printable-receipt');
+      if (!el) return;
+      const itemsHtml = order.items.map(item => {
+        const sub = item.price * item.qty;
+        const uberSub = (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
+        const noteStr = item.notes && item.notes.length ? `<div class="text-[10px] font-bold pl-2">＊${item.notes.join('、')}</div>` : '';
+        return `<div class="py-1 border-b border-dashed border-slate-300"><div class="flex justify-between font-bold"><span>${item.qty}× ${item.name}</span><span>$${sub}</span></div>${order.orderType === 'Uber Eats' ? `<div class="text-[10px] text-slate-600">Uber帳面: $${uberSub}</div>` : ''}${noteStr}</div>`;
+      }).join('');
+      el.innerHTML = `<div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2"><div class="font-black text-base">基隆 中興大腸圈</div><div class="text-[11px]">${order.date} ${order.time}</div><div class="mt-1 font-black text-lg">${order.orderNumFormatted} · ${order.orderType}</div></div><div>${itemsHtml}</div>${order.orderNote ? `<div class="mt-2 p-1.5 border border-slate-900 font-black text-[11px]">整單備註：${order.orderNote}</div>` : ''}<div class="mt-2 pt-2 border-t border-dashed border-slate-400 space-y-1 text-xs"><div class="flex justify-between font-black text-sm"><span>合計 (原價)</span><span>$${order.totalAmount}</span></div>${order.orderType === 'Uber Eats' ? `<div class="flex justify-between font-bold text-slate-700"><span>Uber 平台金額</span><span>$${order.uberTotalAmount || order.totalAmount}</span></div>` : ''}<div class="flex justify-between"><span>實收 / 找零</span><span>$${order.receivedAmount} / $${order.changeAmount}</span></div></div>`;
+    }
+
+    function openReceiptModal() { const m = document.getElementById('receipt-modal'); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } }
+    function closeReceiptModal() { const m = document.getElementById('receipt-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+
+    function reprintOrder(orderId) { const o = ordersHistory.find(x => x.id === orderId); if (!o) return; renderReceiptPreview(o); openReceiptModal(); }
+
+    function deleteOrder(orderId) {
+      ordersHistory = ordersHistory.filter(o => o.id !== orderId);
+      try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(ordersHistory)); } catch (e) {}
+      renderHistoryView();
+      showToast('已刪除該筆訂單', 'info');
+    }
+
+    function confirmClearHistory() {
+      ordersHistory = [];
+      purchasesHistory = [];
+      try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify([])); localStorage.setItem(STORAGE_KEYS.PURCHASES, JSON.stringify([])); } catch (e) {}
+      renderHistoryView();
+      showToast('已清空訂單與進貨紀錄', 'success');
+    }
+
+    function setMarginRange(range) {
+      currentMarginRange = range;
+      document.querySelectorAll('.margin-range-btn').forEach(btn => {
+        btn.className = btn.dataset.range === range ? 'margin-range-btn px-3 py-1.5 rounded-lg text-xs font-black bg-slate-900 text-white transition' : 'margin-range-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 transition';
+      });
+      renderHistoryView();
+    }
+
+    function updateTargetMargin(val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num > 0 && num < 100) { targetMarginPercent = num; saveTargetMarginToStorage(); renderHistoryView(); }
+    }
+
+    function isWithinRange(timestamp, range) {
+      const now = new Date(), d = new Date(timestamp || Date.now());
+      if (range === 'day') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      if (range === 'week') { const s = new Date(now); const day = now.getDay() || 7; s.setDate(now.getDate() - day + 1); s.setHours(0, 0, 0, 0); return d >= s; }
+      if (range === 'month') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      return d.getFullYear() === now.getFullYear();
+    }
+
+    function renderHistoryView() {
+      const targetInput = document.getElementById('target-margin-input');
+      if (targetInput) targetInput.value = String(targetMarginPercent);
+      const dateLabel = document.getElementById('stats-date-label');
+      const now = new Date();
+      if (dateLabel) dateLabel.textContent = `統計日期：${now.toISOString().slice(0, 10)}（目前檢視：${{ day: '日', week: '週', month: '月', year: '年' }[currentMarginRange]}）`;
+
+      const ranges = [{ key: 'day', label: '日毛利率' }, { key: 'week', label: '週毛利率' }, { key: 'month', label: '月毛利率' }, { key: 'year', label: '年毛利率' }];
+      const marginCardsEl = document.getElementById('long-term-margin-cards');
+      if (marginCardsEl) {
+        marginCardsEl.innerHTML = ranges.map(r => {
+          const rOrders = ordersHistory.filter(o => isWithinRange(o.timestamp, r.key));
+          const rPurchases = purchasesHistory.filter(p => isWithinRange(p.timestamp, r.key));
+          const rev = rOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+          const cost = rPurchases.reduce((s, p) => s + (p.amount || 0), 0);
+          const profit = rev - cost;
+          const margin = rev > 0 ? (profit / rev) * 100 : 0;
+          const hit = rev > 0 && margin >= targetMarginPercent;
+          return `<button type="button" onclick="setMarginRange('${r.key}')" class="text-left p-3.5 rounded-xl border ${currentMarginRange === r.key ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-300' : 'border-slate-200 bg-slate-50/60'} transition"><div class="flex items-center justify-between"><span class="text-xs font-black text-slate-600">${r.label}</span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${hit ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${rev === 0 ? '無資料' : (hit ? '達標' : '未達標')}</span></div><div class="font-mono-num font-black text-2xl text-slate-900 mt-1">${margin.toFixed(1)}%</div><div class="text-[11px] font-mono-num text-slate-500 mt-0.5">營收 $${rev} · 進貨 $${cost}</div></button>`;
+        }).join('');
+      }
+
+      const filteredOrders = ordersHistory.filter(o => isWithinRange(o.timestamp, currentMarginRange));
+      const filteredPurchases = purchasesHistory.filter(p => isWithinRange(p.timestamp, currentMarginRange));
+      const totalRevenue = filteredOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+      const totalUberRevenue = filteredOrders.reduce((s, o) => s + (o.uberTotalAmount || o.totalAmount || 0), 0);
+      const totalPurchase = filteredPurchases.reduce((s, p) => s + (p.amount || 0), 0);
+      const grossProfit = totalRevenue - totalPurchase;
+      const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+      const avgOrder = filteredOrders.length > 0 ? Math.round(totalRevenue / filteredOrders.length) : 0;
+
+      const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      setText('stat-total-revenue', '$' + totalRevenue);
+      setText('stat-uber-revenue-sub', `含 Uber Eats 平台帳面：$${totalUberRevenue}`);
+      setText('stat-total-purchase', '$' + totalPurchase);
+      setText('stat-purchase-count-sub', `共 ${filteredPurchases.length} 筆進貨紀錄`);
+      setText('stat-gross-profit', '$' + grossProfit);
+      setText('stat-gross-margin', `毛利率：${grossMargin.toFixed(1)}%`);
+      setText('stat-total-orders', `${filteredOrders.length} 單`);
+      setText('stat-avg-order', `平均客單價：$${avgOrder}`);
+
+      const chipsBar = document.getElementById('purchase-quick-chips-bar');
+      if (chipsBar) chipsBar.innerHTML = purchasePresets.map(preset => `<button type="button" onclick="openPurchaseModal('${preset.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold">+ ${preset}</button>`).join('');
+
+      const purchasesList = document.getElementById('purchases-list');
+      if (purchasesList) {
+        purchasesList.innerHTML = filteredPurchases.length === 0
+          ? '<div class="text-center text-slate-400 text-xs py-4">尚無進貨紀錄</div>'
+          : filteredPurchases.map(p => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"><div><span class="font-bold text-slate-800">${p.name}</span><span class="text-slate-400 ml-2">${p.date || ''} ${p.time || ''}</span></div><div class="flex items-center gap-2"><span class="font-mono-num font-black text-rose-600">-$${p.amount}</span><button type="button" onclick="deletePurchase('${p.id}')" class="text-slate-400 hover:text-red-600"><i class="ph-bold ph-trash"></i></button></div></div>`).join('');
+      }
+
+      const itemMap = new Map();
+      filteredOrders.forEach(order => (order.items || []).forEach(item => {
+        const prev = itemMap.get(item.name) || { name: item.name, qty: 0, amount: 0 };
+        prev.qty += item.qty; prev.amount += item.price * item.qty;
+        itemMap.set(item.name, prev);
+      }));
+      const ranking = Array.from(itemMap.values()).sort((a, b) => b.qty - a.qty);
+      const rankingEl = document.getElementById('item-sales-ranking');
+      if (rankingEl) {
+        const maxQty = ranking[0]?.qty || 1;
+        rankingEl.innerHTML = ranking.length === 0
+          ? '<div class="text-center text-slate-400 text-xs py-6">尚無銷售紀錄</div>'
+          : ranking.map((entry, idx) => `<div onclick="openItemDetailModal('${encodeURIComponent(entry.name)}')" class="p-2.5 rounded-xl border border-slate-200 hover:border-orange-300 cursor-pointer transition space-y-1.5"><div class="flex items-center justify-between text-xs"><span class="font-black text-slate-800">${idx + 1}. ${entry.name}</span><span class="font-mono-num font-black text-orange-600">${entry.qty} 份 ($${entry.amount})</span></div><div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-orange-500 rounded-full" style="width:${Math.round((entry.qty / maxQty) * 100)}%"></div></div></div>`).join('');
+      }
+
+      const historyEl = document.getElementById('orders-history-list');
+      if (historyEl) {
+        historyEl.innerHTML = filteredOrders.length === 0
+          ? '<div class="text-center text-slate-400 text-xs py-6">尚無任何結帳訂單</div>'
+          : filteredOrders.map(order => `<div onclick="reprintOrder('${order.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-slate-400 cursor-pointer flex items-center justify-between gap-2 transition"><div class="min-w-0"><div class="flex items-center gap-1.5 text-xs font-black"><span>${order.orderNumFormatted}</span><span class="px-1.5 py-0.5 rounded ${order.orderType === 'Uber Eats' ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}">${order.orderType}</span><span class="text-slate-400 font-mono-num">${order.time || ''}</span></div><div class="text-xs text-slate-600 truncate mt-1">${(order.items || []).map(i => `${i.name}×${i.qty}`).join('、')}</div></div><div class="flex items-center gap-2 shrink-0" onclick="event.stopPropagation()"><div class="text-right"><div class="font-mono-num font-black text-sm text-emerald-700">$${order.totalAmount}</div><div class="text-[10px] font-mono-num text-slate-400">收$${order.receivedAmount}/找$${order.changeAmount}</div></div><button type="button" onclick="reprintOrder('${order.id}')" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><i class="ph-bold ph-printer"></i></button><button type="button" onclick="deleteOrder('${order.id}')" class="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"><i class="ph-bold ph-trash"></i></button></div></div>`).join('');
+      }
+    }
+
+    function openItemDetailModal(encodedName) {
+      const name = decodeURIComponent(encodedName);
+      const matching = ordersHistory.filter(o => (o.items || []).some(i => i.name === name));
+      const titleEl = document.getElementById('item-detail-title');
+      const summaryEl = document.getElementById('item-detail-summary');
+      const listEl = document.getElementById('item-detail-list');
+      if (titleEl) titleEl.textContent = `品項銷售明細 · ${name}`;
+      let totalQty = 0, totalAmt = 0;
+      const rows = [];
+      matching.forEach(order => (order.items || []).filter(i => i.name === name).forEach(item => {
+        totalQty += item.qty; totalAmt += item.price * item.qty;
+        rows.push(`<div onclick="closeItemDetailModal(); reprintOrder('${order.id}')" class="p-2.5 rounded-xl border border-slate-200 hover:border-orange-300 cursor-pointer flex items-center justify-between text-xs"><div><span class="font-black">${order.orderNumFormatted} · ${order.orderType}</span><span class="text-slate-400 ml-1.5">${order.time || ''}</span>${item.notes && item.notes.length ? `<div class="text-red-600 font-bold mt-0.5">備註：${item.notes.join('、')}</div>` : ''}</div><span class="font-mono-num font-black text-orange-600">${item.qty} 份 ($${item.price * item.qty})</span></div>`);
+      }));
+      if (summaryEl) summaryEl.textContent = `累計 ${totalQty} 份 · 小計 $${totalAmt}`;
+      if (listEl) listEl.innerHTML = rows.join('') || '<div class="text-center text-slate-400 text-xs py-4">無明細</div>';
+      const modal = document.getElementById('item-detail-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function closeItemDetailModal() { const m = document.getElementById('item-detail-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+
+    function openPurchaseModal(presetName = '') {
+      purchaseAmountStr = '';
+      const nameInput = document.getElementById('purchase-modal-name');
+      if (nameInput) nameInput.value = presetName || '';
+      updatePurchaseAmountDisplay();
+      renderPurchasePresetsInModal();
+      const modal = document.getElementById('purchase-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function closePurchaseModal() { const m = document.getElementById('purchase-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+
+    function renderPurchasePresetsInModal() {
+      const container = document.getElementById('purchase-modal-presets');
+      if (!container) return;
+      container.innerHTML = purchasePresets.map((preset, idx) => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-bold text-rose-900"><button type="button" onclick="selectPurchasePreset('${preset.replace(/'/g, "\\'")}')">${preset}</button><button type="button" onclick="removePurchasePreset(${idx})" class="text-slate-400 hover:text-red-600">×</button></span>`).join('');
+    }
+
+    function selectPurchasePreset(name) { const input = document.getElementById('purchase-modal-name'); if (input) input.value = name; }
+
+    function addPurchasePreset() {
+      const input = document.getElementById('new-purchase-preset-input');
+      const val = input ? input.value.trim() : '';
+      if (!val) return;
+      if (!purchasePresets.includes(val)) { purchasePresets.push(val); try { localStorage.setItem(STORAGE_KEYS.PURCHASE_PRESETS, JSON.stringify(purchasePresets)); } catch (e) {} }
+      if (input) input.value = '';
+      renderPurchasePresetsInModal();
+      renderHistoryView();
+    }
+
+    function removePurchasePreset(idx) {
+      purchasePresets.splice(idx, 1);
+      try { localStorage.setItem(STORAGE_KEYS.PURCHASE_PRESETS, JSON.stringify(purchasePresets)); } catch (e) {}
+      renderPurchasePresetsInModal();
+      renderHistoryView();
+    }
+
+    function setPurchaseQuickAmount(amount) { purchaseAmountStr = String(amount); updatePurchaseAmountDisplay(); }
+
+    function pressPurchaseKey(key) {
+      if (key === 'C') purchaseAmountStr = '';
+      else if (key === 'BACK') purchaseAmountStr = purchaseAmountStr.slice(0, -1);
+      else if (purchaseAmountStr.length < 7) purchaseAmountStr = purchaseAmountStr === '0' ? key : purchaseAmountStr + key;
+      updatePurchaseAmountDisplay();
+    }
+
+    function updatePurchaseAmountDisplay() { const el = document.getElementById('purchase-amount-display'); if (el) el.textContent = purchaseAmountStr || '0'; }
+
+    function confirmPurchaseModal() {
+      const nameInput = document.getElementById('purchase-modal-name');
+      const name = (nameInput && nameInput.value.trim()) || '一般進貨';
+      const amount = parseInt(purchaseAmountStr, 10);
+      if (!amount || amount <= 0) { showToast('請先輸入進貨金額', 'warning'); return; }
+      const now = new Date();
+      purchasesHistory.unshift({ id: 'pur_' + Date.now(), name, amount, date: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 8), timestamp: now.getTime() });
+      savePurchasesToStorage();
+      closePurchaseModal();
+      renderHistoryView();
+      showToast(`已登記進貨 ${name} $${amount}`, 'success');
+    }
+
+    function deletePurchase(id) { purchasesHistory = purchasesHistory.filter(p => p.id !== id); savePurchasesToStorage(); renderHistoryView(); }
+
+    function exportOrdersCSV() {
+      const headers = ['單號', '日期', '時間', '類型', '原價總額', 'Uber帳面金額', '實收', '找零', '明細'];
+      const rows = ordersHistory.map(o => [o.orderNumFormatted, o.date, o.time, o.orderType, o.totalAmount, o.uberTotalAmount || o.totalAmount, o.receivedAmount, o.changeAmount, (o.items || []).map(i => `${i.name}x${i.qty}`).join(';')]);
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `營收報表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderMenuManageTable() {
+      const tbody = document.getElementById('menu-manage-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = menuItems.map(item => `<tr><td class="py-3 px-4 font-bold text-slate-900">${item.name}</td><td class="py-3 px-4">${getCategoryBadgeHTML(item.category)}</td><td class="py-3 px-4 font-mono-num font-bold text-orange-600">$${item.price}</td><td class="py-3 px-4 font-mono-num font-bold text-emerald-700">$${item.uberPrice ?? calcDefaultUberPrice(item.price)}</td><td class="py-3 px-4 text-xs">${item.popular ? '★ 主打' : '-'}</td><td class="py-3 px-4 text-right space-x-1"><button type="button" onclick="openMenuFormModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">編輯</button><button type="button" onclick="deleteMenuItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">刪除</button></td></tr>`).join('');
+    }
+
+    function openMenuFormModal(itemId = null) {
+      const idInput = document.getElementById('edit-item-id'), nameInput = document.getElementById('item-name-input'), priceInput = document.getElementById('item-price-input'), uberInput = document.getElementById('item-uber-price-input'), catInput = document.getElementById('item-category-input'), popInput = document.getElementById('item-popular-input'), titleEl = document.getElementById('menu-form-title');
+      if (itemId) {
+        const item = menuItems.find(m => m.id === itemId); if (!item) return;
+        if (titleEl) titleEl.textContent = `編輯餐點 · ${item.name}`;
+        if (idInput) idInput.value = item.id; if (nameInput) nameInput.value = item.name; if (priceInput) priceInput.value = String(item.price); if (uberInput) uberInput.value = String(item.uberPrice ?? calcDefaultUberPrice(item.price)); if (catInput) catInput.value = item.category; if (popInput) popInput.checked = Boolean(item.popular);
+      } else {
+        if (titleEl) titleEl.textContent = '新增餐點品項';
+        if (idInput) idInput.value = ''; if (nameInput) nameInput.value = ''; if (priceInput) priceInput.value = ''; if (uberInput) uberInput.value = ''; if (catInput) catInput.value = '主食'; if (popInput) popInput.checked = false;
+      }
+      const modal = document.getElementById('menu-form-modal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function closeMenuFormModal() { const m = document.getElementById('menu-form-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+
+    function autoFillUberPriceOnInput() {
+      const priceInput = document.getElementById('item-price-input'), uberInput = document.getElementById('item-uber-price-input');
+      if (!priceInput || !uberInput) return;
+      const base = parseInt(priceInput.value, 10);
+      if (!isNaN(base) && base > 0) uberInput.placeholder = String(calcDefaultUberPrice(base));
+    }
+
+    function saveMenuItem() {
+      const idInput = document.getElementById('edit-item-id'), nameInput = document.getElementById('item-name-input'), priceInput = document.getElementById('item-price-input'), uberInput = document.getElementById('item-uber-price-input'), catInput = document.getElementById('item-category-input'), popInput = document.getElementById('item-popular-input');
+      const category = (catInput && catInput.value) || '主食', name = (nameInput && nameInput.value.trim()) || `${category}新品`, price = parseInt(priceInput && priceInput.value, 10);
+      if (isNaN(price) || price <= 0) { showToast('請輸入有效的店內原價', 'warning'); return; }
+      const uberRaw = parseInt(uberInput && uberInput.value, 10), uberPrice = (!isNaN(uberRaw) && uberRaw > 0) ? uberRaw : calcDefaultUberPrice(price), popular = Boolean(popInput && popInput.checked), editId = idInput ? idInput.value : '';
+      if (editId) menuItems = menuItems.map(m => m.id === editId ? { ...m, name, price, uberPrice, category, popular } : m);
+      else menuItems.push({ id: 'm_' + Date.now(), name, price, uberPrice, category, popular });
+      try { localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems)); } catch (e) {}
+      closeMenuFormModal();
+      renderMenuManageTable();
+      renderMenuGrid();
+      showToast('已儲存菜單設定', 'success');
+    }
+
+    function deleteMenuItem(id) { menuItems = menuItems.filter(m => m.id !== id); try { localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems)); } catch (e) {} renderMenuManageTable(); renderMenuGrid(); }
+    function resetDefaultMenu() { menuItems = JSON.parse(JSON.stringify(DEFAULT_MENU)); try { localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems)); } catch (e) {} renderMenuManageTable(); renderMenuGrid(); showToast('已恢復預設菜單', 'success'); }
+
+    function openOrderNumModal() { const input = document.getElementById('order-num-input'); if (input) input.value = String(currentOrderNumber); const m = document.getElementById('order-num-modal'); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } }
+    function closeOrderNumModal() { const m = document.getElementById('order-num-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+    function resetOrderNumberToOne() { currentOrderNumber = 1; saveOrderNumToStorage(); updateHeaderAndCartUI(); closeOrderNumModal(); showToast('取餐號碼已重設為 #001', 'success'); }
+    function saveOrderNumber() { const input = document.getElementById('order-num-input'); const num = parseInt(input && input.value, 10); if (!isNaN(num) && num >= 1) { currentOrderNumber = num; saveOrderNumToStorage(); updateHeaderAndCartUI(); } closeOrderNumModal(); }
+
+    async function connectBluetoothPrinter() {
+      if (!navigator.bluetooth) { showToast('此瀏覽器不支援 Web Bluetooth，請改用 Android Chrome', 'warning'); return; }
+      try {
+        btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb'] });
+        const server = await btDevice.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const service of services) {
+          const chars = await service.getCharacteristics();
+          const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+          if (writable) { btCharacteristic = writable; break; }
+        }
+        const dot = document.getElementById('bt-status-dot'), text = document.getElementById('bt-status-text');
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+        if (text) text.textContent = '已連線';
+        showToast('藍牙出單機已連線', 'success');
+      } catch (err) { showToast('藍牙連線取消或失敗', 'warning'); }
+    }
+
+    async function printViaBluetoothESC(order) {
+      if (!btCharacteristic) return;
+      const encoder = new TextEncoder();
+      const lines = ['\x1B\x40', `基隆 中興大腸圈 ${order.orderNumFormatted} (${order.orderType})\n`, ...(order.items || []).map(i => `${i.qty}x ${i.name} $${i.price * i.qty}\n`), `合計: $${order.totalAmount}\n`, '\x1D\x56\x41\x03'];
+      const data = encoder.encode(lines.join(''));
+      if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(data);
+      else await btCharacteristic.writeValue(data);
+    }
+  </script>
+</body>
+</html>
