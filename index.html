@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>基隆 中興大腸圈 · 網頁版 POS 點餐系統</title>
+  <!-- 載入 Tailwind CSS 與 Phosphor Icons 圖示庫 -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,6 +26,7 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    /* 80mm 熱感應出單機列印專用樣式 */
     @media print {
       body * {
         visibility: hidden !important;
@@ -43,29 +45,34 @@
         display: none !important;
       }
       #printable-receipt {
-        width: 58mm !important;
-        max-width: 58mm !important;
+        width: 80mm !important;
+        max-width: 80mm !important;
         margin: 0 auto !important;
         box-shadow: none !important;
         border: none !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
     }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden flex flex-col text-slate-900 select-none">
+  <!-- 頂部導覽與全局控制列 -->
   <header class="bg-slate-900 text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shrink-0 shadow">
         <i class="ph-fill ph-bowl-food text-white text-lg"></i>
       </div>
       <div class="min-w-0">
-        <div class="font-black text-sm leading-tight truncate">基隆 中興大腸圈</div>
+        <div id="header-shop-name" class="font-black text-sm leading-tight truncate">基隆 中興大腸圈</div>
         <div class="text-[10px] text-slate-400 hidden sm:block">Android POS · 雙軌計價</div>
       </div>
+      <!-- 取餐號碼設定按鈕 -->
       <button type="button" onclick="openOrderNumModal()" class="ml-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono-num font-black flex items-center gap-1 shrink-0">
         取餐 <span id="header-order-num" class="text-orange-400">#001</span>
         <i class="ph-bold ph-pencil-simple text-[11px] text-slate-400"></i>
       </button>
+      <!-- 外帶 / Uber Eats 雙軌類型切換 -->
       <div class="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700 shrink-0">
         <button type="button" id="type-btn-外帶" onclick="setOrderType('外帶')" class="px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition">
           外帶
@@ -77,15 +84,28 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
+      <!-- 國語 / 台語報號切換 -->
+      <button type="button" id="voice-lang-btn" onclick="toggleVoiceLang()" title="切換國語／台語報號" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1">
+        <i class="ph-bold ph-chat-teardrop-text text-sky-400"></i>
+        <span id="voice-lang-text">國語報號</span>
+      </button>
+      <!-- 靜音開關 -->
+      <button type="button" id="mute-toggle-btn" onclick="toggleMuteMode()" title="切換提示音" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
+        <i id="mute-icon" class="ph-bold ph-speaker-high text-emerald-400"></i>
+        <span id="mute-text" class="hidden md:inline">音效開</span>
+      </button>
+      <!-- 全螢幕模式 -->
       <button type="button" onclick="toggleFullscreenMode()" title="全螢幕模式" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
         <i id="fullscreen-icon" class="ph-bold ph-corners-out"></i>
         <span id="fullscreen-text" class="hidden md:inline">全螢幕</span>
       </button>
+      <!-- Web Bluetooth 藍牙出單機連線 -->
       <button type="button" onclick="connectBluetoothPrinter()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
         <span id="bt-status-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
         <i class="ph-bold ph-printer"></i>
         <span id="bt-status-text" class="hidden md:inline">藍牙出單</span>
       </button>
+      <!-- 主功能分頁切換 -->
       <div class="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700">
         <button type="button" id="tab-pos" onclick="switchTab('pos')" class="px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1">
           <i class="ph-bold ph-storefront"></i>
@@ -104,12 +124,15 @@
   </header>
 
   <main class="flex-1 min-h-0 overflow-hidden relative">
+    <!-- 分頁 1：POS 點餐視圖 -->
     <section id="view-pos" class="h-full w-full flex overflow-hidden">
+      <!-- 左側菜單選擇區 -->
       <div class="flex-1 min-w-0 flex flex-col bg-slate-100 border-r border-slate-200">
         <div id="category-tabs" class="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
         <div id="menu-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 content-start"></div>
       </div>
 
+      <!-- 右側點單明細與結帳區 -->
       <aside class="w-[44%] min-w-[290px] max-w-[460px] bg-white flex flex-col h-full shrink-0">
         <div class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 shrink-0">
           <div class="flex items-center gap-1.5 min-w-0">
@@ -130,13 +153,16 @@
           </div>
         </div>
 
+        <!-- 整單備註橫幅 -->
         <div id="order-note-banner" class="hidden px-3 py-1.5 bg-red-50 border-b border-red-200 text-red-700 text-xs font-bold flex items-center justify-between shrink-0">
           <span id="order-note-text" class="truncate"></span>
           <button type="button" onclick="clearOrderNote()" class="ml-2 text-red-500 hover:text-red-800">×</button>
         </div>
 
+        <!-- 購物車明細列表 -->
         <div id="cart-items-container" class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/50"></div>
 
+        <!-- 底部收款與結帳區 -->
         <div class="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
           <div class="grid grid-cols-5 gap-1.5">
             <button type="button" onclick="setReceivedExact()" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">剛好</button>
@@ -172,6 +198,7 @@
       </aside>
     </section>
 
+    <!-- 分頁 2：營收統計與長期毛利規劃 -->
     <section id="view-history" class="hidden h-full w-full overflow-y-auto p-4 space-y-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -202,6 +229,7 @@
         <div id="long-term-margin-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
       </div>
 
+      <!-- 關鍵營收數據卡片 -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-4">
           <div class="text-xs font-bold text-slate-500">區間營收（原價）</div>
@@ -225,6 +253,7 @@
         </div>
       </div>
 
+      <!-- 進貨成本登記區 -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -239,6 +268,7 @@
         <div id="purchases-list" class="space-y-1.5"></div>
       </div>
 
+      <!-- 銷售排行與訂單紀錄明細 -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
           <div class="flex items-center justify-between">
@@ -257,6 +287,7 @@
       </div>
     </section>
 
+    <!-- 分頁 3：菜單與價格管理 -->
     <section id="view-menu" class="hidden h-full w-full overflow-y-auto p-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -292,6 +323,7 @@
     </section>
   </main>
 
+  <!-- 彈窗：單品 / 整單備註設定 -->
   <div id="note-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
@@ -309,6 +341,7 @@
     </div>
   </div>
 
+  <!-- 彈窗：指定切金額 / 客製切盤 -->
   <div id="custom-cut-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
     <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
@@ -359,6 +392,7 @@
     </div>
   </div>
 
+  <!-- 彈窗：進貨成本計算機 -->
   <div id="purchase-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
     <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
@@ -406,6 +440,7 @@
     </div>
   </div>
 
+  <!-- 彈窗：單一品項銷售明細 -->
   <div id="item-detail-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
@@ -419,6 +454,7 @@
     </div>
   </div>
 
+  <!-- 彈窗：新增 / 編輯菜單品項 -->
   <div id="menu-form-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
@@ -462,6 +498,7 @@
     </div>
   </div>
 
+  <!-- 彈窗：設定取餐號碼 -->
   <div id="order-num-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
     <div class="bg-white rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
@@ -479,37 +516,57 @@
     </div>
   </div>
 
+  <!-- 彈窗：80mm 出單預覽（顧客聯 / 工作單 / 雙聯連印） -->
   <div id="receipt-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
-    <div class="bg-white rounded-2xl w-full max-w-xs max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between no-print">
-        <h3 class="font-black text-sm">58mm 出單預覽</h3>
+    <div class="bg-white rounded-2xl w-full max-w-sm max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 no-print">
+        <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
+          <button type="button" id="receipt-mode-customer" onclick="setReceiptMode('customer')" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white transition">顧客聯</button>
+          <button type="button" id="receipt-mode-kitchen" onclick="setReceiptMode('kitchen')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">工作單</button>
+          <button type="button" id="receipt-mode-both" onclick="setReceiptMode('both')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">雙聯連印</button>
+        </div>
         <button type="button" onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
       </div>
       <div class="p-4 overflow-y-auto flex-1 bg-slate-100 flex justify-center">
-        <div id="printable-receipt" class="bg-white w-[58mm] p-3 text-xs font-mono-num shadow border border-slate-200"></div>
+        <div id="printable-receipt" class="bg-white w-[80mm] p-3.5 text-xs font-mono-num shadow border border-slate-200"></div>
       </div>
       <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 no-print">
+        <button type="button" onclick="reprintCurrentReceiptBt()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">藍牙重印</button>
         <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">瀏覽器列印</button>
         <button type="button" onclick="closeReceiptModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">完成</button>
       </div>
     </div>
   </div>
 
+  <!-- 輕量訊息提示容器 -->
   <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
 
   <script>
+    // =========================================================================
+    // ★ 快速換店設定區（給附近攤商時，只需修改這裡就能 10 分鐘上線）
+    // =========================================================================
+    const SHOP_CONFIG = {
+      SHOP_NAME: '基隆 中興大腸圈',             // 攤位名稱（同步顯示在頂部與出單紙）
+      STORAGE_PREFIX: 'zx_pos_',               // 每間店請用不同英文前綴，避免資料相衝
+      TAIWANESE_AUDIO_DIR: './taiwanese_audio/' // 台語短音檔資料夾路徑
+    };
+
     const CATEGORIES = ['全部', '主食', '小菜', '湯類', '客製化'];
     const QUICK_NOTES = ['加辣', '小辣', '不加芹菜', '不加薑絲', '醬油膏分開', '切小塊一點'];
 
     const STORAGE_KEYS = {
-      MENU: 'zx_pos_menu_v3',
-      HISTORY: 'zx_pos_history_v1',
-      PURCHASES: 'zx_pos_purchases_v1',
-      PURCHASE_PRESETS: 'zx_pos_purchase_presets_v1',
-      ORDER_NUM: 'zx_pos_order_num_v1',
-      TARGET_MARGIN: 'zx_pos_target_margin_v1'
+      MENU: SHOP_CONFIG.STORAGE_PREFIX + 'menu_v3',
+      HISTORY: SHOP_CONFIG.STORAGE_PREFIX + 'history_v1',
+      PURCHASES: SHOP_CONFIG.STORAGE_PREFIX + 'purchases_v1',
+      PURCHASE_PRESETS: SHOP_CONFIG.STORAGE_PREFIX + 'purchase_presets_v1',
+      ORDER_NUM: SHOP_CONFIG.STORAGE_PREFIX + 'order_num_v1',
+      TARGET_MARGIN: SHOP_CONFIG.STORAGE_PREFIX + 'target_margin_v1',
+      MUTE: SHOP_CONFIG.STORAGE_PREFIX + 'mute_v1',
+      VOICE_LANG: SHOP_CONFIG.STORAGE_PREFIX + 'voice_lang_v1',
+      RECEIPT_MODE: SHOP_CONFIG.STORAGE_PREFIX + 'receipt_mode_v1'
     };
 
+    // 特定品項的 Uber Eats 平台售價覆蓋表
     const UBER_EXACT_OVERRIDES = {
       '大腸圈': 85,
       '嘴巴肉': 95,
@@ -519,6 +576,7 @@
       '龍鳳腿': 25
     };
 
+    // 預設台灣傳統小吃菜單
     const DEFAULT_MENU = [
       { id: 'm1', name: '大腸圈', price: 60, uberPrice: 85, category: '主食', popular: true },
       { id: 'm2', name: '米苔目湯', price: 45, uberPrice: 70, category: '主食', popular: false },
@@ -558,6 +616,7 @@
 
     const DEFAULT_PURCHASE_PRESETS = ['大腸', '嘴邊肉', '肝連', '豬心', '油豆腐', '蘿蔔', '包裝耗材'];
 
+    // 全域狀態變數
     let menuItems = [];
     let cart = [];
     let ordersHistory = [];
@@ -578,6 +637,207 @@
     let btDevice = null;
     let btCharacteristic = null;
     let posInitialized = false;
+    let posAudioCtx = null;
+    let posMuted = false;
+    let voiceLang = 'zh';
+    let receiptPrintMode = 'both'; // 'customer' 顧客聯 | 'kitchen' 工作單 | 'both' 雙聯連印
+    let activePreviewOrder = null;
+    let activeTwAudio = null;
+    let lastClickSoundAt = 0;
+
+    // 取得 Web Audio API 實例
+    function getAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!posAudioCtx) posAudioCtx = new AudioCtx();
+      if (posAudioCtx.state === 'suspended') posAudioCtx.resume();
+      return posAudioCtx;
+    }
+
+    // 播放操作音效（點擊、加入、結帳、警告）
+    function playPosSound(type = 'add') {
+      if (posMuted) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const patterns = {
+          tap: [{ f: 1200, d: 0.025, t: 0, wave: 'sine', vol: 0.06 }],
+          add: [{ f: 880, d: 0.06, t: 0, wave: 'triangle', vol: 0.14 }],
+          checkout: [
+            { f: 660, d: 0.08, t: 0, wave: 'triangle', vol: 0.15 },
+            { f: 990, d: 0.14, t: 0.09, wave: 'triangle', vol: 0.16 }
+          ],
+          warn: [
+            { f: 300, d: 0.12, t: 0, wave: 'triangle', vol: 0.14 },
+            { f: 240, d: 0.16, t: 0.13, wave: 'triangle', vol: 0.14 }
+          ]
+        };
+        const notes = patterns[type] || patterns.tap;
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = n.wave || 'triangle';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          gain.gain.setValueAtTime(n.vol || 0.12, now + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.02);
+        });
+      } catch (e) {}
+    }
+
+    // 將數字轉換為台語短音檔標記序列
+    function numberToTaiwaneseTokens(num) {
+      const n = Math.floor(Math.abs(Number(num) || 0));
+      if (n === 0) return ['0'];
+      if (n > 9999) return String(n).split('');
+      const tokens = [];
+      const qian = Math.floor(n / 1000);
+      const bai = Math.floor((n % 1000) / 100);
+      const shi = Math.floor((n % 100) / 10);
+      const ge = n % 10;
+
+      if (qian > 0) tokens.push(String(qian), 'thousand');
+      if (bai > 0) tokens.push(String(bai), 'hundred');
+      else if (qian > 0 && (shi > 0 || ge > 0)) tokens.push('0');
+      if (shi > 0) {
+        if (!(shi === 1 && qian === 0 && bai === 0)) tokens.push(String(shi));
+        tokens.push('ten');
+      } else if (bai > 0 && ge > 0) {
+        tokens.push('0');
+      }
+      if (ge > 0) tokens.push(String(ge));
+      return tokens;
+    }
+
+    // 依序播放台語短音檔，若缺失任一音檔則回傳 false 觸發國語備援
+    async function playTaiwaneseSequence(tokens) {
+      for (const token of tokens) {
+        if (posMuted) return false;
+        const played = await new Promise(resolve => {
+          const audio = new Audio(`${SHOP_CONFIG.TAIWANESE_AUDIO_DIR}${token}.mp3`);
+          activeTwAudio = audio;
+          audio.onended = () => resolve(true);
+          audio.onerror = () => resolve(false);
+          audio.play().catch(() => resolve(false));
+        });
+        if (!played) return false;
+      }
+      return true;
+    }
+
+    // 國語語音播報（僅報取餐類型、號碼、總計與找零，不念品項）
+    function speakMandarinOrder(order) {
+      if (posMuted || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const isUber = order.orderType === 'Uber Eats';
+        const seqNum = parseInt(order.orderNumber, 10) || 1;
+        const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+        let text = `${isUber ? 'Uber Eats' : '外帶'}，${seqNum} 號，總計 ${mainTotal} 元`;
+        if (!isUber && order.changeAmount > 0) {
+          text += `，找零 ${order.changeAmount} 元`;
+        }
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-TW';
+        utter.rate = 1.08;
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    // 結帳語音播報入口
+    function speakCheckoutOrder(order) {
+      if (posMuted) return;
+      if (activeTwAudio) {
+        try { activeTwAudio.pause(); } catch (e) {}
+        activeTwAudio = null;
+      }
+      setTimeout(async () => {
+        if (posMuted) return;
+        if (voiceLang === 'tw') {
+          const isUber = order.orderType === 'Uber Eats';
+          const seqNum = parseInt(order.orderNumber, 10) || 1;
+          const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+          const tokens = [
+            isUber ? 'uber' : 'takeout',
+            ...numberToTaiwaneseTokens(seqNum),
+            'num',
+            'total',
+            ...numberToTaiwaneseTokens(mainTotal),
+            'dollar'
+          ];
+          if (!isUber && order.changeAmount > 0) {
+            tokens.push('change', ...numberToTaiwaneseTokens(order.changeAmount), 'dollar');
+          }
+          const ok = await playTaiwaneseSequence(tokens);
+          if (!ok) speakMandarinOrder(order);
+        } else {
+          speakMandarinOrder(order);
+        }
+      }, 220);
+    }
+
+    function syncVoiceLangUI() {
+      const text = document.getElementById('voice-lang-text');
+      const btn = document.getElementById('voice-lang-btn');
+      const isTw = voiceLang === 'tw';
+      if (text) text.textContent = isTw ? '台語報號' : '國語報號';
+      if (btn) btn.className = isTw
+        ? 'px-2.5 py-1.5 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 border border-sky-500/60 text-sky-200 text-xs font-bold flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1';
+    }
+
+    function toggleVoiceLang() {
+      voiceLang = voiceLang === 'zh' ? 'tw' : 'zh';
+      try { localStorage.setItem(STORAGE_KEYS.VOICE_LANG, voiceLang); } catch (e) {}
+      syncVoiceLangUI();
+      showToast(voiceLang === 'tw' ? '已切換為台語報號（無音檔時自動用國語）' : '已切換為國語報號', 'info');
+    }
+
+    function syncMuteUI() {
+      const icon = document.getElementById('mute-icon');
+      const text = document.getElementById('mute-text');
+      const btn = document.getElementById('mute-toggle-btn');
+      if (icon) icon.className = posMuted ? 'ph-bold ph-speaker-slash text-amber-400' : 'ph-bold ph-speaker-high text-emerald-400';
+      if (text) text.textContent = posMuted ? '已靜音' : '音效開';
+      if (btn) btn.className = posMuted
+        ? 'px-2.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/60 text-amber-200 text-xs font-bold flex items-center gap-1.5'
+        : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5';
+    }
+
+    function toggleMuteMode() {
+      posMuted = !posMuted;
+      try { localStorage.setItem(STORAGE_KEYS.MUTE, posMuted ? '1' : '0'); } catch (e) {}
+      if (posMuted) {
+        if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        if (activeTwAudio) { try { activeTwAudio.pause(); } catch (e) {} activeTwAudio = null; }
+      }
+      syncMuteUI();
+      if (!posMuted) playPosSound('add');
+      showToast(posMuted ? '已開啟靜音模式' : '已開啟提示音', 'info');
+    }
+
+    // 全域按鈕觸控點擊音效監聽
+    document.addEventListener('pointerdown', (e) => {
+      if (posMuted) return;
+      const target = e.target.closest('button, [onclick], [role="button"]');
+      if (!target || target.id === 'mute-toggle-btn') return;
+      const now = performance.now();
+      if (now - lastClickSoundAt < 45) return;
+      lastClickSoundAt = now;
+      const onclickAttr = target.getAttribute('onclick') || '';
+      if (onclickAttr.includes('checkoutOrder') || onclickAttr.includes('addMenuItemToCart') || onclickAttr.includes('confirmCustomCutAdd')) return;
+      if (onclickAttr.includes('clearCart') || onclickAttr.includes('delete')) {
+        playPosSound('warn');
+      } else {
+        playPosSound('tap');
+      }
+    }, { passive: true });
 
     function calcDefaultUberPrice(basePrice) {
       return Math.ceil((basePrice * 1.35) / 5) * 5;
@@ -597,7 +857,9 @@
       return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${map[cat] || 'bg-slate-100 text-slate-700'}">${cat}</span>`;
     }
 
+    // 自訂非阻塞式底部提示訊息
     function showToast(msg, type = 'info') {
+      if (type === 'warning') playPosSound('warn');
       const container = document.getElementById('toast-container');
       if (!container) return;
       const color = type === 'success' ? 'bg-emerald-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
@@ -620,7 +882,22 @@
       try { localStorage.setItem(STORAGE_KEYS.TARGET_MARGIN, String(targetMarginPercent)); } catch (e) {}
     }
 
+    // 從 localStorage 讀取初始設定與歷史資料
     function loadInitialData() {
+      try {
+        posMuted = localStorage.getItem(STORAGE_KEYS.MUTE) === '1';
+      } catch (e) { posMuted = false; }
+
+      try {
+        const savedLang = localStorage.getItem(STORAGE_KEYS.VOICE_LANG);
+        voiceLang = savedLang === 'tw' ? 'tw' : 'zh';
+      } catch (e) { voiceLang = 'zh'; }
+
+      try {
+        const savedRMode = localStorage.getItem(STORAGE_KEYS.RECEIPT_MODE);
+        if (['customer', 'kitchen', 'both'].includes(savedRMode)) receiptPrintMode = savedRMode;
+      } catch (e) { receiptPrintMode = 'both'; }
+
       try {
         const rawMenu = localStorage.getItem(STORAGE_KEYS.MENU);
         const parsed = rawMenu ? JSON.parse(rawMenu) : null;
@@ -712,7 +989,13 @@
     function initPOS() {
       if (posInitialized) return;
       posInitialized = true;
+      document.title = `${SHOP_CONFIG.SHOP_NAME} · 網頁版 POS 點餐系統`;
+      const shopEl = document.getElementById('header-shop-name');
+      if (shopEl) shopEl.textContent = SHOP_CONFIG.SHOP_NAME;
       loadInitialData();
+      syncVoiceLangUI();
+      syncMuteUI();
+      syncReceiptModeButtons();
       setOrderType('外帶');
       renderCategoryTabs();
       renderMenuGrid();
@@ -764,8 +1047,10 @@
         if (targetIdx === -1) return;
         cart[targetIdx].qty += delta;
         if (cart[targetIdx].qty <= 0) cart.splice(targetIdx, 1);
+        playPosSound('tap');
       } else if (existingIdx !== -1) {
         cart[existingIdx].qty += delta;
+        playPosSound('add');
       } else {
         cart.push({
           uid: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -777,6 +1062,7 @@
           isCustomPrice: false,
           notes: []
         });
+        playPosSound('add');
       }
       renderMenuGrid();
       updateHeaderAndCartUI();
@@ -1010,12 +1296,14 @@
         itemName = `${(nameInput && nameInput.value.trim()) || '客製切盤'} (切$${amount})`;
       }
       cart.push({ uid: 'cut_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), menuId, name: itemName, price: amount, uberPrice: calcDefaultUberPrice(amount), qty: 1, isCustomPrice: true, notes: [...customCutNotes] });
+      playPosSound('add');
       closeCustomCutModal();
       renderMenuGrid();
       updateHeaderAndCartUI();
       showToast(`已加入 ${itemName}`, 'success');
     }
 
+    // 執行結帳：寫入歷史、遞增單號、播報語音、顯示出單預覽並自動觸發藍牙出單
     function checkoutOrder() {
       if (cart.length === 0) { showToast('請先點選餐點再結帳', 'warning'); return; }
       const totals = getCartTotals();
@@ -1047,6 +1335,8 @@
       cart = [];
       orderNote = '';
       if (receivedInput) receivedInput.value = '';
+      playPosSound('checkout');
+      speakCheckoutOrder(order);
       renderMenuGrid();
       updateHeaderAndCartUI();
       renderReceiptPreview(order);
@@ -1054,22 +1344,184 @@
       if (btCharacteristic) printViaBluetoothESC(order).catch(() => {});
     }
 
-    function renderReceiptPreview(order) {
-      const el = document.getElementById('printable-receipt');
-      if (!el) return;
-      const itemsHtml = order.items.map(item => {
-        const sub = item.price * item.qty;
-        const uberSub = (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
-        const noteStr = item.notes && item.notes.length ? `<div class="text-[10px] font-bold pl-2">＊${item.notes.join('、')}</div>` : '';
-        return `<div class="py-1 border-b border-dashed border-slate-300"><div class="flex justify-between font-bold"><span>${item.qty}× ${item.name}</span><span>$${sub}</span></div>${order.orderType === 'Uber Eats' ? `<div class="text-[10px] text-slate-600">Uber帳面: $${uberSub}</div>` : ''}${noteStr}</div>`;
-      }).join('');
-      el.innerHTML = `<div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2"><div class="font-black text-base">基隆 中興大腸圈</div><div class="text-[11px]">${order.date} ${order.time}</div><div class="mt-1 font-black text-lg">${order.orderNumFormatted} · ${order.orderType}</div></div><div>${itemsHtml}</div>${order.orderNote ? `<div class="mt-2 p-1.5 border border-slate-900 font-black text-[11px]">整單備註：${order.orderNote}</div>` : ''}<div class="mt-2 pt-2 border-t border-dashed border-slate-400 space-y-1 text-xs"><div class="flex justify-between font-black text-sm"><span>合計 (原價)</span><span>$${order.totalAmount}</span></div>${order.orderType === 'Uber Eats' ? `<div class="flex justify-between font-bold text-slate-700"><span>Uber 平台金額</span><span>$${order.uberTotalAmount || order.totalAmount}</span></div>` : ''}<div class="flex justify-between"><span>實收 / 找零</span><span>$${order.receivedAmount} / $${order.changeAmount}</span></div></div>`;
+    function syncReceiptModeButtons() {
+      ['customer', 'kitchen', 'both'].forEach(mode => {
+        const btn = document.getElementById('receipt-mode-' + mode);
+        if (!btn) return;
+        btn.className = receiptPrintMode === mode
+          ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      });
     }
 
-    function openReceiptModal() { const m = document.getElementById('receipt-modal'); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } }
+    function setReceiptMode(mode) {
+      receiptPrintMode = mode;
+      try { localStorage.setItem(STORAGE_KEYS.RECEIPT_MODE, mode); } catch (e) {}
+      syncReceiptModeButtons();
+      if (activePreviewOrder) renderReceiptPreview(activePreviewOrder);
+    }
+
+    // 建構 80mm 顧客聯 HTML（反白大字號碼 + 餐點明細）
+    function buildCustomerSlipHTML(order, esc) {
+      const isUber = order.orderType === 'Uber Eats';
+      const seq = String(order.orderNumber ?? 1).padStart(3, '0');
+      const dt = `${esc((order.date || '').replace(/-/g, '/'))} ${esc((order.time || '').slice(0, 5))}`;
+      const totalQty = (order.items || []).reduce((sum, i) => sum + (i.qty || 0), 0);
+      const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+
+      const itemsHtml = (order.items || []).map(item => {
+        const unit = isUber ? (item.uberPrice !== undefined ? item.uberPrice : item.price) : item.price;
+        const sub = unit * item.qty;
+        const noteHtml = item.notes && item.notes.length
+          ? `<div class="text-[11px] font-bold text-slate-700 pl-1 mt-0.5">${esc(item.notes.join('、'))}</div>`
+          : '';
+        return `
+          <div class="py-1 border-b border-dashed border-slate-300">
+            <div class="grid grid-cols-[1fr_auto_auto] items-baseline gap-1.5 font-black text-[13px]">
+              <span class="break-all">${esc(item.name)}</span>
+              <span class="px-1">x${item.qty}</span>
+              <span class="text-right">$${sub}</span>
+            </div>
+            ${noteHtml}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="text-slate-950 font-mono-num leading-snug">
+          <div class="flex items-baseline justify-between gap-1 font-black text-[12px]">
+            <span>${esc(SHOP_CONFIG.SHOP_NAME)}</span>
+            <span class="text-[11px] font-bold">顧客聯</span>
+          </div>
+          <div class="mt-1.5 border-2 border-slate-950 bg-slate-950 text-white text-center py-1.5 px-2">
+            <div class="text-[11px] font-bold tracking-widest opacity-90">取餐號碼</div>
+            <div class="font-black text-[28px] leading-none tracking-tight mt-0.5">${esc(order.orderType)} ${seq}</div>
+          </div>
+          <div class="text-[10px] text-slate-600 mt-1.5 pb-1 border-b border-slate-900 flex justify-between">
+            <span>${dt}</span>
+            <span>請憑號碼取餐</span>
+          </div>
+          <div class="mt-0.5">${itemsHtml}</div>
+          ${order.orderNote ? `<div class="mt-1.5 px-1.5 py-1 border border-slate-900 font-black text-[11px]">備註：${esc(order.orderNote)}</div>` : ''}
+          <div class="mt-2 pt-1.5 border-t border-slate-900 flex justify-between items-baseline font-black text-[14px]">
+            <span>共 ${totalQty} 件</span>
+            <span class="text-[17px]">合計 $${mainTotal}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 建構 80mm 工作單 HTML（備餐切盤明細 + 雙軌對照 + 收找資訊）
+    function buildKitchenSlipHTML(order, esc) {
+      const isUber = order.orderType === 'Uber Eats';
+      const seq = String(order.orderNumber ?? 1).padStart(3, '0');
+      const dt = `${esc((order.date || '').replace(/-/g, '/'))} ${esc((order.time || '').slice(0, 5))}`;
+      const totalQty = (order.items || []).reduce((sum, i) => sum + (i.qty || 0), 0);
+      const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+
+      const itemsHtml = (order.items || []).map(item => {
+        const baseSub = item.price * item.qty;
+        const uberSub = (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
+        const displaySub = isUber ? uberSub : baseSub;
+        const noteHtml = item.notes && item.notes.length
+          ? `<div class="text-[11px] font-bold pl-2 mt-0.5">${esc(item.notes.join(', '))}</div>`
+          : '';
+        const refHtml = isUber && uberSub !== baseSub
+          ? `<div class="text-[10px] text-slate-600 pl-2">店內原價 $${baseSub}</div>`
+          : '';
+        return `
+          <div class="py-1 border-b border-dashed border-slate-300">
+            <div class="grid grid-cols-[1fr_auto_auto] items-baseline gap-1.5 font-bold text-[12px]">
+              <span class="break-all">【${esc(item.name)}】</span>
+              <span class="px-1">x${item.qty}</span>
+              <span class="text-right">$${displaySub}</span>
+            </div>
+            ${noteHtml}
+            ${refHtml}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="text-slate-950 font-mono-num leading-snug">
+          <div class="flex items-baseline justify-between gap-1 font-black text-[13px]">
+            <span>${esc(SHOP_CONFIG.SHOP_NAME)}</span>
+            <span class="text-[11px] font-bold">工作單</span>
+          </div>
+          <div class="mt-1">
+            <span class="inline-block bg-slate-950 text-white font-black text-[16px] px-2 py-0.5 tracking-tight">
+              ${esc(order.orderType)} ${seq}
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-[10px] mt-1.5 pb-1 border-b border-slate-900">
+            <span>班1序${seq}員001</span>
+            <span>${dt}</span>
+          </div>
+          <div class="mt-0.5">${itemsHtml}</div>
+          ${order.orderNote ? `<div class="mt-1.5 px-1.5 py-1 border border-slate-900 font-black text-[11px]">備註：${esc(order.orderNote)}</div>` : ''}
+          <div class="text-[11px] font-bold mt-1.5 pb-1.5 border-b border-dashed border-slate-400">
+            ${esc(order.orderType)} ${totalQty}件
+          </div>
+          <div class="mt-2 space-y-1 text-[13px] font-black">
+            <div class="flex justify-between items-baseline">
+              <span>${isUber ? 'Uber 總計：' : '總計應收：'}</span>
+              <span class="text-[16px]">${mainTotal} 元</span>
+            </div>
+            ${isUber ? `
+              <div class="flex justify-between items-baseline text-[11px] text-slate-700">
+                <span>店內原價對照：</span>
+                <span>${order.totalAmount} 元</span>
+              </div>
+            ` : `
+              <div class="flex justify-between items-baseline">
+                <span>實收現金：</span>
+                <span>${order.receivedAmount} 元</span>
+              </div>
+              <div class="flex justify-between items-baseline">
+                <span>找零：</span>
+                <span>${order.changeAmount} 元</span>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReceiptPreview(order) {
+      activePreviewOrder = order;
+      const el = document.getElementById('printable-receipt');
+      if (!el) return;
+      const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+
+      if (receiptPrintMode === 'customer') {
+        el.innerHTML = buildCustomerSlipHTML(order, esc);
+      } else if (receiptPrintMode === 'kitchen') {
+        el.innerHTML = buildKitchenSlipHTML(order, esc);
+      } else {
+        el.innerHTML = `
+          ${buildCustomerSlipHTML(order, esc)}
+          <div class="my-3 py-1 border-y border-dashed border-slate-400 text-center text-[10px] font-bold text-slate-500">✂ 撕開線（以下工作單）</div>
+          ${buildKitchenSlipHTML(order, esc)}
+        `;
+      }
+    }
+
+    function openReceiptModal() {
+      syncReceiptModeButtons();
+      const m = document.getElementById('receipt-modal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
     function closeReceiptModal() { const m = document.getElementById('receipt-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
 
     function reprintOrder(orderId) { const o = ordersHistory.find(x => x.id === orderId); if (!o) return; renderReceiptPreview(o); openReceiptModal(); }
+
+    function reprintCurrentReceiptBt() {
+      if (!activePreviewOrder) return;
+      if (!btCharacteristic) { showToast('尚未連線藍牙出單機', 'warning'); return; }
+      printViaBluetoothESC(activePreviewOrder).then(() => showToast('已傳送至藍牙出單機', 'success')).catch(() => showToast('藍牙列印失敗', 'warning'));
+    }
 
     function deleteOrder(orderId) {
       ordersHistory = ordersHistory.filter(o => o.id !== orderId);
@@ -1329,6 +1781,7 @@
     function resetOrderNumberToOne() { currentOrderNumber = 1; saveOrderNumToStorage(); updateHeaderAndCartUI(); closeOrderNumModal(); showToast('取餐號碼已重設為 #001', 'success'); }
     function saveOrderNumber() { const input = document.getElementById('order-num-input'); const num = parseInt(input && input.value, 10); if (!isNaN(num) && num >= 1) { currentOrderNumber = num; saveOrderNumToStorage(); updateHeaderAndCartUI(); } closeOrderNumModal(); }
 
+    // Web Bluetooth 藍牙熱感應出單機連線
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) { showToast('此瀏覽器不支援 Web Bluetooth，請改用 Android Chrome', 'warning'); return; }
       try {
@@ -1347,10 +1800,58 @@
       } catch (err) { showToast('藍牙連線取消或失敗', 'warning'); }
     }
 
+    // 建構 ESC/POS 顧客聯指令
+    function buildCustomerEscLines(order) {
+      const isUber = order.orderType === 'Uber Eats';
+      const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+      const totalQty = (order.items || []).reduce((sum, i) => sum + (i.qty || 0), 0);
+      return [
+        '\x1B\x40',
+        `${SHOP_CONFIG.SHOP_NAME} [顧客聯]\n`,
+        '\x1D\x21\x11',
+        `${order.orderType} ${order.orderNumFormatted}\n`,
+        '\x1D\x21\x00',
+        '--------------------------------\n',
+        ...(order.items || []).map(i => {
+          const unit = isUber ? (i.uberPrice ?? i.price) : i.price;
+          const note = i.notes && i.notes.length ? `  (${i.notes.join(',')})\n` : '';
+          return `${i.name} x${i.qty} $${unit * i.qty}\n${note}`;
+        }),
+        ...(order.orderNote ? [`備註: ${order.orderNote}\n`] : []),
+        '--------------------------------\n',
+        `共 ${totalQty} 件  合計: $${mainTotal}\n\n`,
+        '\x1D\x56\x41\x03'
+      ];
+    }
+
+    // 建構 ESC/POS 工作單指令
+    function buildKitchenEscLines(order) {
+      const isUber = order.orderType === 'Uber Eats';
+      const mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount;
+      return [
+        '\x1B\x40',
+        `${SHOP_CONFIG.SHOP_NAME} [工作單]\n`,
+        `${order.orderNumFormatted} (${order.orderType})\n`,
+        '--------------------------------\n',
+        ...(order.items || []).map(i => {
+          const unit = isUber ? (i.uberPrice ?? i.price) : i.price;
+          const note = i.notes && i.notes.length ? `  *${i.notes.join(',')}\n` : '';
+          return `${i.qty}x ${i.name} $${unit * i.qty}\n${note}`;
+        }),
+        ...(order.orderNote ? [`整單備註: ${order.orderNote}\n`] : []),
+        `合計: $${mainTotal}${isUber ? ` (原價 $${order.totalAmount})` : ''}\n\n`,
+        '\x1D\x56\x41\x03'
+      ];
+    }
+
     async function printViaBluetoothESC(order) {
       if (!btCharacteristic) return;
       const encoder = new TextEncoder();
-      const lines = ['\x1B\x40', `基隆 中興大腸圈 ${order.orderNumFormatted} (${order.orderType})\n`, ...(order.items || []).map(i => `${i.qty}x ${i.name} $${i.price * i.qty}\n`), `合計: $${order.totalAmount}\n`, '\x1D\x56\x41\x03'];
+      let lines = [];
+      if (receiptPrintMode === 'customer') lines = buildCustomerEscLines(order);
+      else if (receiptPrintMode === 'kitchen') lines = buildKitchenEscLines(order);
+      else lines = [...buildCustomerEscLines(order), ...buildKitchenEscLines(order)];
+
       const data = encoder.encode(lines.join(''));
       if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(data);
       else await btCharacteristic.writeValue(data);
