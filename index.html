@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>基隆 中興大腸圈 · 網頁版 POS 點餐系統</title>
   <!-- 載入 Tailwind CSS 與 Phosphor Icons 圖示庫 -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -11,10 +11,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
     body {
       font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
       background-color: #f1f5f9;
       overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
     }
     .font-mono-num {
       font-variant-numeric: tabular-nums;
@@ -26,6 +30,91 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* =========================================================================
+       極致響應式核心佈局：
+       1. 橫屏平板模式（landscape 或 寬度 >= 768px 橫向）：左右雙欄，大面積展示
+       2. 直立手機模式（portrait 且 寬度 <= 767px）：單手拇指熱區（Bottom Nav + Bottom Sheet）
+       ========================================================================= */
+    #pos-cart-drawer {
+      width: 42%;
+      min-width: 320px;
+      max-width: 450px;
+      height: 100%;
+      position: relative;
+      transform: none;
+      transition: none;
+    }
+    #mobile-cart-bar,
+    #mobile-bottom-nav,
+    #mobile-drawer-backdrop,
+    #mobile-drawer-close-btn,
+    #mobile-drawer-handle {
+      display: none;
+    }
+    #desktop-tab-group {
+      display: flex;
+    }
+
+    /* 直立手機模式：將分頁導航、點單懸浮條與抽屜全數集中於螢幕下半部拇指熱區 */
+    @media (orientation: portrait) and (max-width: 767px) {
+      #pos-header {
+        padding: 0.45rem 0.6rem;
+        gap: 0.35rem;
+      }
+      /* 隱藏頂部主分頁切換，改放到底部拇指導航列 */
+      #desktop-tab-group {
+        display: none !important;
+      }
+      /* 顯示手機底部固定拇指導航列 */
+      #mobile-bottom-nav {
+        display: grid;
+        padding-bottom: calc(0.35rem + var(--safe-bottom));
+      }
+      /* 菜單區底部預留「懸浮點單條 + 底部導航列」高度，避免最後一排卡片被遮擋 */
+      #menu-grid {
+        padding-bottom: calc(9.5rem + var(--safe-bottom)) !important;
+      }
+      #view-history,
+      #view-menu {
+        padding-bottom: calc(5.5rem + var(--safe-bottom)) !important;
+      }
+      /* 手機懸浮點單條位於底部導航列正上方，單手大拇指一按即開 */
+      #mobile-cart-bar {
+        display: flex;
+        bottom: calc(3.85rem + var(--safe-bottom));
+      }
+      #mobile-drawer-close-btn,
+      #mobile-drawer-handle {
+        display: flex;
+      }
+      /* 底部滑出式點單抽屜（Bottom Sheet） */
+      #pos-cart-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        height: 86dvh;
+        max-height: 86dvh;
+        z-index: 45;
+        border-top-left-radius: 1.5rem;
+        border-top-right-radius: 1.5rem;
+        box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.35);
+        transform: translateY(105%);
+        transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        padding-bottom: var(--safe-bottom);
+      }
+      #pos-cart-drawer.drawer-open {
+        transform: translateY(0%);
+      }
+      #mobile-drawer-backdrop.drawer-open {
+        display: block;
+      }
+    }
+
     /* 80mm 熱感應出單機列印專用樣式 */
     @media print {
       body * {
@@ -56,57 +145,61 @@
     }
   </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex flex-col text-slate-900 select-none">
-  <!-- 頂部導覽與全局控制列 -->
-  <header class="bg-slate-900 text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
-    <div class="flex items-center gap-2 min-w-0">
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col text-slate-900 select-none">
+  <!-- 頂部極簡控制列：店名、取餐號碼、外帶/Uber雙軌、語音/靜音、藍牙連線 -->
+  <header id="pos-header" class="bg-slate-900 text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
       <div class="w-8 h-8 rounded-xl bg-orange-500 flex items-center justify-center shrink-0 shadow">
         <i class="ph-fill ph-bowl-food text-white text-lg"></i>
       </div>
       <div class="min-w-0">
-        <div id="header-shop-name" class="font-black text-sm leading-tight truncate">基隆 中興大腸圈</div>
-        <div class="text-[10px] text-slate-400 hidden sm:block">Android POS · 雙軌計價</div>
+        <div id="header-shop-name" class="font-black text-xs sm:text-sm leading-tight truncate">基隆 中興大腸圈</div>
+        <div class="text-[10px] text-slate-400 hidden lg:block">單手 RWD POS · 雙軌計價</div>
       </div>
+
       <!-- 取餐號碼設定按鈕 -->
-      <button type="button" onclick="openOrderNumModal()" class="ml-1 px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono-num font-black flex items-center gap-1 shrink-0">
-        取餐 <span id="header-order-num" class="text-orange-400">#001</span>
+      <button type="button" onclick="openOrderNumModal()" class="ml-0.5 px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-mono-num font-black flex items-center gap-1 shrink-0">
+        <span class="hidden sm:inline text-slate-400">取餐</span>
+        <span id="header-order-num" class="text-orange-400">#001</span>
         <i class="ph-bold ph-pencil-simple text-[11px] text-slate-400"></i>
       </button>
+
       <!-- 外帶 / Uber Eats 雙軌類型切換 -->
       <div class="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700 shrink-0">
-        <button type="button" id="type-btn-外帶" onclick="setOrderType('外帶')" class="px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition">
+        <button type="button" id="type-btn-外帶" onclick="setOrderType('外帶')" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition">
           外帶
         </button>
-        <button type="button" id="type-btn-Uber Eats" onclick="setOrderType('Uber Eats')" class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition">
-          Uber Eats
+        <button type="button" id="type-btn-Uber Eats" onclick="setOrderType('Uber Eats')" class="px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition">
+          Uber
         </button>
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5 shrink-0">
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
       <!-- 國語 / 台語報號切換 -->
-      <button type="button" id="voice-lang-btn" onclick="toggleVoiceLang()" title="切換國語／台語報號" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1">
+      <button type="button" id="voice-lang-btn" onclick="toggleVoiceLang()" title="切換國語／台語報號" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-bold flex items-center gap-1">
         <i class="ph-bold ph-chat-teardrop-text text-sky-400"></i>
-        <span id="voice-lang-text">國語報號</span>
+        <span id="voice-lang-text">國語</span>
       </button>
-      <!-- 靜音開關 -->
-      <button type="button" id="mute-toggle-btn" onclick="toggleMuteMode()" title="切換提示音" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
+      <!-- 音效 / 靜音開關 -->
+      <button type="button" id="mute-toggle-btn" onclick="toggleMuteMode()" title="切換提示音與語音" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-bold flex items-center gap-1">
         <i id="mute-icon" class="ph-bold ph-speaker-high text-emerald-400"></i>
-        <span id="mute-text" class="hidden md:inline">音效開</span>
+        <span id="mute-text" class="hidden sm:inline">音效開</span>
       </button>
       <!-- 全螢幕模式 -->
-      <button type="button" onclick="toggleFullscreenMode()" title="全螢幕模式" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
+      <button type="button" onclick="toggleFullscreenMode()" title="全螢幕模式" class="hidden sm:flex px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold items-center gap-1">
         <i id="fullscreen-icon" class="ph-bold ph-corners-out"></i>
-        <span id="fullscreen-text" class="hidden md:inline">全螢幕</span>
+        <span id="fullscreen-text" class="hidden lg:inline">全螢幕</span>
       </button>
       <!-- Web Bluetooth 藍牙出單機連線 -->
-      <button type="button" onclick="connectBluetoothPrinter()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5">
+      <button type="button" onclick="connectBluetoothPrinter()" title="連線藍牙出單機" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-bold flex items-center gap-1">
         <span id="bt-status-dot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
         <i class="ph-bold ph-printer"></i>
-        <span id="bt-status-text" class="hidden md:inline">藍牙出單</span>
+        <span id="bt-status-text" class="hidden lg:inline">藍牙出單</span>
       </button>
-      <!-- 主功能分頁切換 -->
-      <div class="flex items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700">
+
+      <!-- 橫屏平板專用主分頁切換（直立手機自動移到底部拇指導航列） -->
+      <div id="desktop-tab-group" class="items-center bg-slate-800 p-0.5 rounded-xl border border-slate-700">
         <button type="button" id="tab-pos" onclick="switchTab('pos')" class="px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1">
           <i class="ph-bold ph-storefront"></i>
           <span>點餐</span>
@@ -124,31 +217,70 @@
   </header>
 
   <main class="flex-1 min-h-0 overflow-hidden relative">
-    <!-- 分頁 1：POS 點餐視圖 -->
-    <section id="view-pos" class="h-full w-full flex overflow-hidden">
-      <!-- 左側菜單選擇區 -->
+    <!-- 分頁 1：POS 點餐視圖（橫屏雙欄 / 直立手機單欄＋底部拇指抽屜） -->
+    <section id="view-pos" class="h-full w-full flex overflow-hidden relative">
+      <!-- 左側／主畫面菜單選擇區 -->
       <div class="flex-1 min-w-0 flex flex-col bg-slate-100 border-r border-slate-200">
-        <div id="category-tabs" class="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
-        <div id="menu-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 content-start"></div>
+        <div class="px-2.5 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <div id="category-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1"></div>
+          <!-- 手機單手快速客製切盤按鈕 -->
+          <button type="button" onclick="openCustomCutModal(null)" class="md:hidden px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-black text-xs flex items-center gap-1 shrink-0 shadow-2xs">
+            <i class="ph-bold ph-knife text-sm"></i>
+            <span>客製切盤</span>
+          </button>
+        </div>
+        <div id="menu-grid" class="flex-1 overflow-y-auto p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 content-start"></div>
       </div>
 
-      <!-- 右側點單明細與結帳區 -->
-      <aside class="w-[44%] min-w-[290px] max-w-[460px] bg-white flex flex-col h-full shrink-0">
+      <!-- 直立手機專用：底部懸浮點單摘要 / 結帳 Bar（位於底部拇指導航列正上方） -->
+      <div id="mobile-cart-bar" onclick="openMobileCartDrawer()" class="fixed left-2.5 right-2.5 z-30 bg-slate-900 text-white rounded-2xl px-3.5 py-2.5 shadow-2xl border border-slate-700 items-center justify-between gap-2.5 cursor-pointer active:scale-[0.99] transition">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="relative w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center shrink-0 shadow">
+            <i class="ph-fill ph-shopping-bag text-white text-xl"></i>
+            <span id="mobile-bar-qty-badge" class="absolute -top-1.5 -right-1.5 min-w-[21px] h-[21px] px-1 rounded-full bg-red-600 text-white font-mono-num font-black text-[11px] flex items-center justify-center border-2 border-slate-900">0</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-baseline gap-1.5">
+              <span id="mobile-bar-total" class="font-mono-num font-black text-xl text-white leading-none">$0</span>
+              <span id="mobile-bar-uber-tag" class="hidden text-[11px] font-mono-num font-bold text-emerald-400"></span>
+            </div>
+            <div id="mobile-bar-summary" class="text-[11px] text-slate-300 truncate mt-0.5">尚未點餐 · 點擊上方卡片加入</div>
+          </div>
+        </div>
+        <div class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-black text-xs flex items-center gap-1 shrink-0 shadow">
+          <span>明細 / 結帳</span>
+          <i class="ph-bold ph-caret-up"></i>
+        </div>
+      </div>
+
+      <!-- 直立手機專用：半透明背景遮罩 -->
+      <div id="mobile-drawer-backdrop" onclick="closeMobileCartDrawer()" class="hidden fixed inset-0 bg-slate-950/60 z-40 backdrop-blur-[1px]"></div>
+
+      <!-- 點單明細與收找結帳區（橫屏時為右側固定欄；直立手機時為底部滑出拇指抽屜） -->
+      <aside id="pos-cart-drawer" class="bg-white flex flex-col shrink-0">
+        <!-- 直立手機抽屜頂部可下滑拖曳區 -->
+        <div id="mobile-drawer-handle" onclick="closeMobileCartDrawer()" class="pt-2.5 pb-1.5 justify-center items-center cursor-pointer shrink-0 touch-pan-y">
+          <div class="w-12 h-1.5 rounded-full bg-slate-300"></div>
+        </div>
+
         <div class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 shrink-0">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-black text-sm text-slate-900 shrink-0">點單明細</span>
             <span id="cart-order-badge" class="px-2 py-0.5 rounded bg-orange-100 text-orange-700 font-bold text-xs truncate">#001 · 外帶</span>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="openCustomCutModal(null)" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs flex items-center gap-1">
+            <button type="button" onclick="openCustomCutModal(null)" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-xs flex items-center gap-1">
               <i class="ph-bold ph-knife"></i>
               <span>客製切盤</span>
             </button>
-            <button type="button" onclick="openOrderNoteModal()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+            <button type="button" onclick="openOrderNoteModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs">
               備註
             </button>
-            <button type="button" onclick="clearCart()" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600" title="清空">
+            <button type="button" onclick="clearCart()" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 text-red-600" title="清空">
               <i class="ph-bold ph-trash text-sm"></i>
+            </button>
+            <button type="button" id="mobile-drawer-close-btn" onclick="closeMobileCartDrawer()" class="ml-0.5 w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 items-center justify-center font-black" title="收合明細">
+              <i class="ph-bold ph-caret-down text-base"></i>
             </button>
           </div>
         </div>
@@ -156,50 +288,53 @@
         <!-- 整單備註橫幅 -->
         <div id="order-note-banner" class="hidden px-3 py-1.5 bg-red-50 border-b border-red-200 text-red-700 text-xs font-bold flex items-center justify-between shrink-0">
           <span id="order-note-text" class="truncate"></span>
-          <button type="button" onclick="clearOrderNote()" class="ml-2 text-red-500 hover:text-red-800">×</button>
+          <button type="button" onclick="clearOrderNote()" class="ml-2 px-1.5 text-red-500 hover:text-red-800 text-base font-black">×</button>
         </div>
 
         <!-- 購物車明細列表 -->
         <div id="cart-items-container" class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/50"></div>
 
-        <!-- 底部收款與結帳區 -->
-        <div class="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
+        <!-- 底部收款與結帳區（集中於拇指輕鬆可及的下半部） -->
+        <div class="p-3 border-t border-slate-200 bg-white space-y-2.5 shrink-0">
+          <!-- 快捷實收金額按鈕 + 即時找零顯示 -->
           <div class="grid grid-cols-5 gap-1.5">
-            <button type="button" onclick="setReceivedExact()" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">剛好</button>
-            <button type="button" onclick="setReceivedCash(100)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono-num font-bold text-xs">$100</button>
-            <button type="button" onclick="setReceivedCash(500)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono-num font-bold text-xs">$500</button>
-            <button type="button" onclick="setReceivedCash(1000)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-mono-num font-bold text-xs">$1000</button>
-            <div class="flex items-center justify-between px-2 rounded-xl bg-emerald-50 border border-emerald-200">
-              <span class="text-[10px] font-bold text-emerald-800">找</span>
-              <span id="cash-change-display" class="font-mono-num font-black text-xs text-emerald-600">$0</span>
+            <button type="button" onclick="setReceivedExact()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-black text-xs">剛好</button>
+            <button type="button" onclick="setReceivedCash(100)" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-mono-num font-bold text-xs">$100</button>
+            <button type="button" onclick="setReceivedCash(500)" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-mono-num font-bold text-xs">$500</button>
+            <button type="button" onclick="setReceivedCash(1000)" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-mono-num font-bold text-xs">$1000</button>
+            <div class="flex flex-col items-center justify-center px-1.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200">
+              <span class="text-[10px] font-bold text-emerald-800 leading-none">找零</span>
+              <span id="cash-change-display" class="font-mono-num font-black text-xs text-emerald-600 mt-0.5">$0</span>
             </div>
           </div>
 
+          <!-- 實收現金輸入與總金額顯示 -->
           <div class="flex items-center gap-2">
-            <div class="flex-1 flex items-center px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50">
+            <div class="flex-1 flex items-center px-3 py-2 rounded-xl border border-slate-300 bg-slate-50">
               <span class="text-xs font-bold text-slate-500 mr-1">實收$</span>
-              <input id="cash-received-input" type="number" inputmode="numeric" oninput="updateChangeDisplay()" placeholder="輸入金額" class="w-full bg-transparent text-sm font-mono-num font-bold focus:outline-none" />
-              <button type="button" onclick="clearReceivedCash()" class="text-slate-400 hover:text-slate-600 text-xs">×</button>
+              <input id="cash-received-input" type="number" inputmode="numeric" oninput="updateChangeDisplay()" placeholder="預設剛好" class="w-full bg-transparent text-sm font-mono-num font-bold focus:outline-none" />
+              <button type="button" onclick="clearReceivedCash()" class="text-slate-400 hover:text-slate-600 text-base font-bold px-1">×</button>
             </div>
             <div class="text-right shrink-0">
               <div class="text-[11px] text-slate-500 font-bold">
-                共 <span id="cart-total-qty" class="font-mono-num text-slate-900">0</span> 份 · 合計
+                共 <span id="cart-total-qty" class="font-mono-num text-slate-900">0</span> 份
                 <span id="cart-uber-total-badge" class="hidden ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono-num text-[10px]"></span>
               </div>
-              <div id="cart-total-amount" class="font-mono-num font-black text-xl text-orange-600 leading-none">$0</div>
+              <div id="cart-total-amount" class="font-mono-num font-black text-2xl text-orange-600 leading-none mt-0.5">$0</div>
             </div>
           </div>
 
-          <button type="button" onclick="checkoutOrder()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-base shadow-md flex items-center justify-center gap-2 transition">
-            <i class="ph-bold ph-printer"></i>
-            <span>結帳並出單 <span id="checkout-btn-amount" class="font-mono-num">($0)</span></span>
+          <!-- 結帳前確認觸發按鈕 -->
+          <button type="button" onclick="openCheckoutConfirmModal()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-base shadow-lg flex items-center justify-center gap-2 transition">
+            <i class="ph-bold ph-check-circle text-lg"></i>
+            <span>結帳確認 <span id="checkout-btn-amount" class="font-mono-num">($0)</span></span>
           </button>
         </div>
       </aside>
     </section>
 
     <!-- 分頁 2：營收統計與長期毛利規劃 -->
-    <section id="view-history" class="hidden h-full w-full overflow-y-auto p-4 space-y-4 bg-slate-100">
+    <section id="view-history" class="hidden h-full w-full overflow-y-auto p-3 sm:p-4 space-y-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -288,7 +423,7 @@
     </section>
 
     <!-- 分頁 3：菜單與價格管理 -->
-    <section id="view-menu" class="hidden h-full w-full overflow-y-auto p-4 bg-slate-100">
+    <section id="view-menu" class="hidden h-full w-full overflow-y-auto p-3 sm:p-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -323,38 +458,138 @@
     </section>
   </main>
 
+  <!-- 直立手機專用：底部固定拇指導航列（單手大拇指一按切換 點餐 / 營收 / 菜單） -->
+  <nav id="mobile-bottom-nav" class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 grid-cols-3 pt-1.5 px-2 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+    <button type="button" id="m-tab-pos" onclick="switchTab('pos')" class="flex flex-col items-center justify-center py-1 rounded-xl text-orange-600 font-black">
+      <i class="ph-fill ph-storefront text-xl"></i>
+      <span class="text-[11px] mt-0.5">點餐台</span>
+    </button>
+    <button type="button" id="m-tab-history" onclick="switchTab('history')" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-bold">
+      <i class="ph-bold ph-chart-line-up text-xl"></i>
+      <span class="text-[11px] mt-0.5">營收毛利</span>
+    </button>
+    <button type="button" id="m-tab-menu" onclick="switchTab('menu')" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-bold">
+      <i class="ph-bold ph-sliders text-xl"></i>
+      <span class="text-[11px] mt-0.5">菜單價格</span>
+    </button>
+  </nav>
+
+  <!-- ★ 結帳前「向客戶確認訂單」對話框（防誤觸、語音複誦核對品項與收找金額） -->
+  <div id="checkout-confirm-modal" class="hidden fixed inset-0 bg-slate-950/75 z-50 items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-[2px]">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- 頂部警告提示列 -->
+      <div class="px-4 py-3.5 bg-amber-500 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i class="ph-fill ph-hand-palm text-2xl"></i>
+          <div>
+            <h3 class="font-black text-base leading-tight">請先向客戶確認餐點與金額</h3>
+            <p class="text-[11px] text-amber-100 font-bold">確認無誤後再收款出單，避免切錯盤</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeCheckoutConfirmModal()" class="w-8 h-8 rounded-full bg-amber-600/70 hover:bg-amber-600 text-white font-black text-lg flex items-center justify-center">×</button>
+      </div>
+
+      <!-- 訂單摘要與金額核對區 -->
+      <div class="p-4 overflow-y-auto flex-1 space-y-3 bg-slate-50">
+        <!-- 單號、外帶/Uber 標籤 + 語音複誦給客人聽按鈕 -->
+        <div class="flex items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200">
+          <div class="flex items-center gap-2">
+            <span id="confirm-order-num" class="px-2.5 py-1 rounded-xl bg-slate-900 text-white font-mono-num font-black text-sm">#001</span>
+            <span id="confirm-order-type" class="px-2.5 py-1 rounded-xl bg-orange-100 text-orange-800 font-black text-xs">外帶</span>
+          </div>
+          <button type="button" onclick="speakConfirmToCustomer()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-black text-xs flex items-center gap-1.5 shadow-sm">
+            <i class="ph-bold ph-speaker-high text-sm"></i>
+            <span>唸給客人聽</span>
+          </button>
+        </div>
+
+        <!-- 餐點品項核對清單 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
+          <div class="text-xs font-black text-slate-500 flex items-center justify-between pb-1 border-b border-slate-100">
+            <span>本次點餐內容</span>
+            <span id="confirm-total-qty" class="font-mono-num text-slate-800">共 0 件</span>
+          </div>
+          <div id="confirm-items-list" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
+          <div id="confirm-order-note-box" class="hidden px-2.5 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-black"></div>
+        </div>
+
+        <!-- 金額與收找核對大字面板 -->
+        <div class="bg-white rounded-2xl border-2 border-slate-900 p-3.5 space-y-2.5">
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-black text-slate-600">應收總金額</span>
+            <div class="text-right">
+              <span id="confirm-main-amount" class="font-mono-num font-black text-3xl text-orange-600">$0</span>
+              <div id="confirm-uber-ref-amount" class="hidden text-[11px] font-mono-num font-bold text-emerald-700"></div>
+            </div>
+          </div>
+
+          <!-- 確認視窗內也可直接單手微調實收金額 -->
+          <div class="grid grid-cols-4 gap-1.5 pt-1 border-t border-slate-100">
+            <button type="button" onclick="adjustConfirmReceived('exact')" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-black text-slate-800">剛好</button>
+            <button type="button" onclick="adjustConfirmReceived(100)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-mono-num font-bold text-slate-800">$100</button>
+            <button type="button" onclick="adjustConfirmReceived(500)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-mono-num font-bold text-slate-800">$500</button>
+            <button type="button" onclick="adjustConfirmReceived(1000)" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xs font-mono-num font-bold text-slate-800">$1000</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="px-3 py-2 rounded-xl bg-slate-100 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-600">實收現金</span>
+              <span id="confirm-received-amount" class="font-mono-num font-black text-base text-slate-900">$0</span>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-800">應找零錢</span>
+              <span id="confirm-change-amount" class="font-mono-num font-black text-base text-emerald-600">$0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部拇指操作雙按鈕：返回修改 vs 確認收款並出單 -->
+      <div class="p-3.5 bg-white border-t border-slate-200 grid grid-cols-3 gap-2.5 shrink-0 pb-6 sm:pb-3.5">
+        <button type="button" onclick="closeCheckoutConfirmModal()" class="col-span-1 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-black text-sm flex items-center justify-center gap-1">
+          <i class="ph-bold ph-arrow-left"></i>
+          <span>返回修改</span>
+        </button>
+        <button type="button" onclick="finalizeCheckoutOrder()" class="col-span-2 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-base shadow-lg flex items-center justify-center gap-2">
+          <i class="ph-bold ph-printer text-lg"></i>
+          <span>確認收款並出單</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 彈窗：單品 / 整單備註設定 -->
-  <div id="note-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-3">
-    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+  <div id="note-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-end sm:items-center justify-center p-0 sm:p-3">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
         <h3 id="note-modal-title" class="font-black text-sm">設定備註</h3>
-        <button type="button" onclick="closeNoteModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+        <button type="button" onclick="closeNoteModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">×</button>
       </div>
       <div class="p-4 overflow-y-auto flex-1 space-y-3">
         <div id="quick-note-tags" class="flex flex-wrap gap-2"></div>
-        <input id="custom-note-input" type="text" placeholder="自訂備註（例如：少醬、切小塊）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none" />
+        <input id="custom-note-input" type="text" placeholder="自訂備註（例如：少醬、切小塊）" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none" />
       </div>
-      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
-        <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
-        <button type="button" onclick="saveNoteModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">儲存備註</button>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2 pb-6 sm:pb-3">
+        <button type="button" onclick="closeNoteModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="saveNoteModal()" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black">儲存備註</button>
       </div>
     </div>
   </div>
 
   <!-- 彈窗：指定切金額 / 客製切盤 -->
-  <div id="custom-cut-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
-    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+  <div id="custom-cut-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-end sm:items-center justify-center p-0 sm:p-2.5">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
         <h3 id="custom-cut-title" class="font-black text-sm">指定切金額</h3>
-        <button type="button" onclick="closeCustomCutModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+        <button type="button" onclick="closeCustomCutModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">×</button>
       </div>
       <div class="p-3 overflow-y-auto flex-1 overscroll-contain space-y-2.5">
         <div id="custom-cut-name-section" class="hidden space-y-1.5">
           <input id="custom-cut-name-input" type="text" placeholder="輸入客製切盤名稱" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="setCustomCutName('綜合黑白切')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">綜合黑白切</button>
-            <button type="button" onclick="setCustomCutName('內臟拼盤')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">內臟拼盤</button>
-            <button type="button" onclick="setCustomCutName('小菜拼盤')" class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold">小菜拼盤</button>
+            <button type="button" onclick="setCustomCutName('綜合黑白切')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">綜合黑白切</button>
+            <button type="button" onclick="setCustomCutName('內臟拼盤')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">內臟拼盤</button>
+            <button type="button" onclick="setCustomCutName('小菜拼盤')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-bold">小菜拼盤</button>
           </div>
         </div>
         <div class="px-3.5 py-2.5 rounded-2xl border-2 border-amber-400 bg-amber-50 flex items-center justify-between">
@@ -362,42 +597,42 @@
           <span class="font-mono-num font-black text-2xl text-orange-600">NT$ <span id="custom-cut-amount-display">0</span></span>
         </div>
         <div class="grid grid-cols-6 gap-1.5">
-          <button type="button" onclick="setCustomCutQuickAmount(50)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$50</button>
-          <button type="button" onclick="setCustomCutQuickAmount(80)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$80</button>
-          <button type="button" onclick="setCustomCutQuickAmount(100)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$100</button>
-          <button type="button" onclick="setCustomCutQuickAmount(120)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$120</button>
-          <button type="button" onclick="setCustomCutQuickAmount(150)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$150</button>
-          <button type="button" onclick="setCustomCutQuickAmount(200)" class="py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$200</button>
+          <button type="button" onclick="setCustomCutQuickAmount(50)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$50</button>
+          <button type="button" onclick="setCustomCutQuickAmount(80)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$80</button>
+          <button type="button" onclick="setCustomCutQuickAmount(100)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$100</button>
+          <button type="button" onclick="setCustomCutQuickAmount(120)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$120</button>
+          <button type="button" onclick="setCustomCutQuickAmount(150)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$150</button>
+          <button type="button" onclick="setCustomCutQuickAmount(200)" class="py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-mono-num font-black text-xs">$200</button>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" onclick="pressCutKey('7')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">7</button>
-          <button type="button" onclick="pressCutKey('8')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">8</button>
-          <button type="button" onclick="pressCutKey('9')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">9</button>
-          <button type="button" onclick="pressCutKey('4')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">4</button>
-          <button type="button" onclick="pressCutKey('5')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">5</button>
-          <button type="button" onclick="pressCutKey('6')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">6</button>
-          <button type="button" onclick="pressCutKey('1')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">1</button>
-          <button type="button" onclick="pressCutKey('2')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">2</button>
-          <button type="button" onclick="pressCutKey('3')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">3</button>
-          <button type="button" onclick="pressCutKey('C')" class="py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm">清除</button>
-          <button type="button" onclick="pressCutKey('0')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">0</button>
-          <button type="button" onclick="pressCutKey('BACK')" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
+          <button type="button" onclick="pressCutKey('7')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">7</button>
+          <button type="button" onclick="pressCutKey('8')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">8</button>
+          <button type="button" onclick="pressCutKey('9')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">9</button>
+          <button type="button" onclick="pressCutKey('4')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">4</button>
+          <button type="button" onclick="pressCutKey('5')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">5</button>
+          <button type="button" onclick="pressCutKey('6')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">6</button>
+          <button type="button" onclick="pressCutKey('1')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">1</button>
+          <button type="button" onclick="pressCutKey('2')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">2</button>
+          <button type="button" onclick="pressCutKey('3')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">3</button>
+          <button type="button" onclick="pressCutKey('C')" class="py-3.5 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 text-red-600 font-black text-sm">清除</button>
+          <button type="button" onclick="pressCutKey('0')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 font-mono-num font-black text-lg">0</button>
+          <button type="button" onclick="pressCutKey('BACK')" class="py-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 active:scale-95 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
         </div>
         <div id="custom-cut-quick-notes" class="flex flex-wrap gap-1.5 pt-1"></div>
       </div>
-      <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-        <button type="button" onclick="closeCustomCutModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
-        <button type="button" onclick="confirmCustomCutAdd()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-black">加入點單</button>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2 shrink-0 pb-6 sm:pb-3">
+        <button type="button" onclick="closeCustomCutModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="confirmCustomCutAdd()" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-sm font-black">加入點單</button>
       </div>
     </div>
   </div>
 
   <!-- 彈窗：進貨成本計算機 -->
-  <div id="purchase-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-center justify-center p-2.5">
-    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+  <div id="purchase-modal" class="hidden fixed inset-0 bg-slate-950/60 z-50 items-end sm:items-center justify-center p-0 sm:p-2.5">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-lg max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
         <h3 class="font-black text-sm">進貨成本計算機</h3>
-        <button type="button" onclick="closePurchaseModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+        <button type="button" onclick="closePurchaseModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-1">×</button>
       </div>
       <div class="p-3 overflow-y-auto flex-1 overscroll-contain space-y-2.5">
         <input id="purchase-modal-name" type="text" placeholder="進貨項目（例如：大腸、嘴邊肉、油豆腐）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
@@ -411,31 +646,31 @@
           <span class="font-mono-num font-black text-2xl text-rose-600">NT$ <span id="purchase-amount-display">0</span></span>
         </div>
         <div class="grid grid-cols-6 gap-1.5">
-          <button type="button" onclick="setPurchaseQuickAmount(500)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$500</button>
-          <button type="button" onclick="setPurchaseQuickAmount(1000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1000</button>
-          <button type="button" onclick="setPurchaseQuickAmount(1500)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1500</button>
-          <button type="button" onclick="setPurchaseQuickAmount(2000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$2000</button>
-          <button type="button" onclick="setPurchaseQuickAmount(3000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$3000</button>
-          <button type="button" onclick="setPurchaseQuickAmount(5000)" class="py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$5000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(500)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$500</button>
+          <button type="button" onclick="setPurchaseQuickAmount(1000)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(1500)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$1500</button>
+          <button type="button" onclick="setPurchaseQuickAmount(2000)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$2000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(3000)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$3000</button>
+          <button type="button" onclick="setPurchaseQuickAmount(5000)" class="py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-mono-num font-black text-xs">$5000</button>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" onclick="pressPurchaseKey('7')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">7</button>
-          <button type="button" onclick="pressPurchaseKey('8')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">8</button>
-          <button type="button" onclick="pressPurchaseKey('9')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">9</button>
-          <button type="button" onclick="pressPurchaseKey('4')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">4</button>
-          <button type="button" onclick="pressPurchaseKey('5')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">5</button>
-          <button type="button" onclick="pressPurchaseKey('6')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">6</button>
-          <button type="button" onclick="pressPurchaseKey('1')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">1</button>
-          <button type="button" onclick="pressPurchaseKey('2')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">2</button>
-          <button type="button" onclick="pressPurchaseKey('3')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">3</button>
-          <button type="button" onclick="pressPurchaseKey('C')" class="py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm">清除</button>
-          <button type="button" onclick="pressPurchaseKey('0')" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">0</button>
-          <button type="button" onclick="pressPurchaseKey('BACK')" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
+          <button type="button" onclick="pressPurchaseKey('7')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">7</button>
+          <button type="button" onclick="pressPurchaseKey('8')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">8</button>
+          <button type="button" onclick="pressPurchaseKey('9')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">9</button>
+          <button type="button" onclick="pressPurchaseKey('4')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">4</button>
+          <button type="button" onclick="pressPurchaseKey('5')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">5</button>
+          <button type="button" onclick="pressPurchaseKey('6')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">6</button>
+          <button type="button" onclick="pressPurchaseKey('1')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">1</button>
+          <button type="button" onclick="pressPurchaseKey('2')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">2</button>
+          <button type="button" onclick="pressPurchaseKey('3')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">3</button>
+          <button type="button" onclick="pressPurchaseKey('C')" class="py-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm">清除</button>
+          <button type="button" onclick="pressPurchaseKey('0')" class="py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-mono-num font-black text-lg">0</button>
+          <button type="button" onclick="pressPurchaseKey('BACK')" class="py-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 font-black text-base"><i class="ph-bold ph-backspace"></i></button>
         </div>
       </div>
-      <div class="px-4 py-2.5 border-t border-slate-200 flex justify-end gap-2 shrink-0">
-        <button type="button" onclick="closePurchaseModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
-        <button type="button" onclick="confirmPurchaseModal()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black">確認登記</button>
+      <div class="px-4 py-3 border-t border-slate-200 flex justify-end gap-2 shrink-0 pb-6 sm:pb-3">
+        <button type="button" onclick="closePurchaseModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">取消</button>
+        <button type="button" onclick="confirmPurchaseModal()" class="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-black">確認登記</button>
       </div>
     </div>
   </div>
@@ -539,7 +774,7 @@
   </div>
 
   <!-- 輕量訊息提示容器 -->
-  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-32 md:bottom-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
 
   <script>
     // =========================================================================
@@ -644,8 +879,58 @@
     let activePreviewOrder = null;
     let activeTwAudio = null;
     let lastClickSoundAt = 0;
+    let mobileDrawerOpen = false;
+    let drawerTouchStartY = 0;
 
-    // 取得 Web Audio API 實例
+    // 判斷是否為直立手機視窗
+    function isMobilePortrait() {
+      return window.innerWidth <= 767 && window.innerHeight > window.innerWidth;
+    }
+
+    // 展開直立手機點單抽屜
+    function openMobileCartDrawer() {
+      if (!isMobilePortrait()) return;
+      mobileDrawerOpen = true;
+      const drawer = document.getElementById('pos-cart-drawer');
+      const backdrop = document.getElementById('mobile-drawer-backdrop');
+      if (drawer) drawer.classList.add('drawer-open');
+      if (backdrop) backdrop.classList.add('drawer-open');
+    }
+
+    // 收合直立手機點單抽屜
+    function closeMobileCartDrawer() {
+      mobileDrawerOpen = false;
+      const drawer = document.getElementById('pos-cart-drawer');
+      const backdrop = document.getElementById('mobile-drawer-backdrop');
+      if (drawer) drawer.classList.remove('drawer-open');
+      if (backdrop) backdrop.classList.remove('drawer-open');
+    }
+
+    // 支援手機抽屜頂部手把向下滑動關閉（單手下滑手勢）
+    function setupDrawerSwipeGesture() {
+      const handle = document.getElementById('mobile-drawer-handle');
+      if (!handle) return;
+      handle.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) drawerTouchStartY = e.touches[0].clientY;
+      }, { passive: true });
+      handle.addEventListener('touchend', (e) => {
+        if (e.changedTouches && e.changedTouches[0]) {
+          const deltaY = e.changedTouches[0].clientY - drawerTouchStartY;
+          if (deltaY > 45) closeMobileCartDrawer();
+        }
+      }, { passive: true });
+    }
+
+    // 螢幕旋轉或視窗縮放時，若切換為橫向平板則自動重置抽屜狀態並保留點單資料
+    function handleOrientationOrResize() {
+      if (!isMobilePortrait() && mobileDrawerOpen) {
+        closeMobileCartDrawer();
+      }
+    }
+    window.addEventListener('resize', handleOrientationOrResize);
+    window.addEventListener('orientationchange', handleOrientationOrResize);
+
+    // 取得 Web Audio API 實例（首次觸控自動喚醒，確保手機喇叭發聲）
     function getAudioContext() {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
@@ -654,7 +939,7 @@
       return posAudioCtx;
     }
 
-    // 播放操作音效（點擊、加入、結帳、警告）
+    // 播放多種情境回饋音效（點擊、加入餐點、結帳前提示、結帳完成、警告）
     function playPosSound(type = 'add') {
       if (posMuted) return;
       try {
@@ -662,15 +947,19 @@
         if (!ctx) return;
         const now = ctx.currentTime;
         const patterns = {
-          tap: [{ f: 1200, d: 0.025, t: 0, wave: 'sine', vol: 0.06 }],
-          add: [{ f: 880, d: 0.06, t: 0, wave: 'triangle', vol: 0.14 }],
+          tap: [{ f: 1200, d: 0.028, t: 0, wave: 'sine', vol: 0.07 }],
+          add: [{ f: 880, d: 0.065, t: 0, wave: 'triangle', vol: 0.16 }],
+          prompt: [
+            { f: 587, d: 0.07, t: 0, wave: 'triangle', vol: 0.15 },
+            { f: 784, d: 0.09, t: 0.08, wave: 'triangle', vol: 0.15 }
+          ],
           checkout: [
-            { f: 660, d: 0.08, t: 0, wave: 'triangle', vol: 0.15 },
-            { f: 990, d: 0.14, t: 0.09, wave: 'triangle', vol: 0.16 }
+            { f: 660, d: 0.08, t: 0, wave: 'triangle', vol: 0.17 },
+            { f: 990, d: 0.15, t: 0.09, wave: 'triangle', vol: 0.18 }
           ],
           warn: [
-            { f: 300, d: 0.12, t: 0, wave: 'triangle', vol: 0.14 },
-            { f: 240, d: 0.16, t: 0.13, wave: 'triangle', vol: 0.14 }
+            { f: 300, d: 0.12, t: 0, wave: 'triangle', vol: 0.15 },
+            { f: 240, d: 0.16, t: 0.13, wave: 'triangle', vol: 0.15 }
           ]
         };
         const notes = patterns[type] || patterns.tap;
@@ -679,7 +968,7 @@
           const gain = ctx.createGain();
           osc.type = n.wave || 'triangle';
           osc.frequency.setValueAtTime(n.f, now + n.t);
-          gain.gain.setValueAtTime(n.vol || 0.12, now + n.t);
+          gain.gain.setValueAtTime(n.vol || 0.14, now + n.t);
           gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -729,8 +1018,8 @@
       return true;
     }
 
-    // 國語語音播報（僅報取餐類型、號碼、總計與找零，不念品項）
-    function speakMandarinOrder(order) {
+    // 國語語音播報（取餐類型、號碼、總計與找零）
+    function speakMandarinOrder(order, isPreConfirm = false) {
       if (posMuted || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
@@ -741,17 +1030,20 @@
         if (!isUber && order.changeAmount > 0) {
           text += `，找零 ${order.changeAmount} 元`;
         }
+        if (isPreConfirm) {
+          text += '，請確認';
+        }
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'zh-TW';
-        utter.rate = 1.08;
+        utter.rate = 1.06;
         utter.pitch = 1.0;
         utter.volume = 1.0;
         window.speechSynthesis.speak(utter);
       } catch (e) {}
     }
 
-    // 結帳語音播報入口
-    function speakCheckoutOrder(order) {
+    // 語音播報入口（支援正式結帳與結帳前向客人複誦確認）
+    function speakCheckoutOrder(order, isPreConfirm = false) {
       if (posMuted) return;
       if (activeTwAudio) {
         try { activeTwAudio.pause(); } catch (e) {}
@@ -775,28 +1067,28 @@
             tokens.push('change', ...numberToTaiwaneseTokens(order.changeAmount), 'dollar');
           }
           const ok = await playTaiwaneseSequence(tokens);
-          if (!ok) speakMandarinOrder(order);
+          if (!ok) speakMandarinOrder(order, isPreConfirm);
         } else {
-          speakMandarinOrder(order);
+          speakMandarinOrder(order, isPreConfirm);
         }
-      }, 220);
+      }, 180);
     }
 
     function syncVoiceLangUI() {
       const text = document.getElementById('voice-lang-text');
       const btn = document.getElementById('voice-lang-btn');
       const isTw = voiceLang === 'tw';
-      if (text) text.textContent = isTw ? '台語報號' : '國語報號';
+      if (text) text.textContent = isTw ? '台語' : '國語';
       if (btn) btn.className = isTw
-        ? 'px-2.5 py-1.5 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 border border-sky-500/60 text-sky-200 text-xs font-bold flex items-center gap-1'
-        : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1';
+        ? 'px-2 py-1.5 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 active:scale-95 border border-sky-500/60 text-sky-200 text-xs font-bold flex items-center gap-1'
+        : 'px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-bold flex items-center gap-1';
     }
 
     function toggleVoiceLang() {
       voiceLang = voiceLang === 'zh' ? 'tw' : 'zh';
       try { localStorage.setItem(STORAGE_KEYS.VOICE_LANG, voiceLang); } catch (e) {}
       syncVoiceLangUI();
-      showToast(voiceLang === 'tw' ? '已切換為台語報號（無音檔時自動用國語）' : '已切換為國語報號', 'info');
+      showToast(voiceLang === 'tw' ? '已切換台語報號（缺音檔自動退回國語）' : '已切換國語報號', 'info');
     }
 
     function syncMuteUI() {
@@ -806,8 +1098,8 @@
       if (icon) icon.className = posMuted ? 'ph-bold ph-speaker-slash text-amber-400' : 'ph-bold ph-speaker-high text-emerald-400';
       if (text) text.textContent = posMuted ? '已靜音' : '音效開';
       if (btn) btn.className = posMuted
-        ? 'px-2.5 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 border border-amber-600/60 text-amber-200 text-xs font-bold flex items-center gap-1.5'
-        : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1.5';
+        ? 'px-2 py-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900/70 active:scale-95 border border-amber-600/60 text-amber-200 text-xs font-bold flex items-center gap-1'
+        : 'px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-xs font-bold flex items-center gap-1';
     }
 
     function toggleMuteMode() {
@@ -819,19 +1111,25 @@
       }
       syncMuteUI();
       if (!posMuted) playPosSound('add');
-      showToast(posMuted ? '已開啟靜音模式' : '已開啟提示音', 'info');
+      showToast(posMuted ? '已開啟靜音模式' : '已開啟提示音與語音', 'info');
     }
 
     // 全域按鈕觸控點擊音效監聽
     document.addEventListener('pointerdown', (e) => {
       if (posMuted) return;
+      getAudioContext();
       const target = e.target.closest('button, [onclick], [role="button"]');
       if (!target || target.id === 'mute-toggle-btn') return;
       const now = performance.now();
       if (now - lastClickSoundAt < 45) return;
       lastClickSoundAt = now;
       const onclickAttr = target.getAttribute('onclick') || '';
-      if (onclickAttr.includes('checkoutOrder') || onclickAttr.includes('addMenuItemToCart') || onclickAttr.includes('confirmCustomCutAdd')) return;
+      if (
+        onclickAttr.includes('finalizeCheckoutOrder') ||
+        onclickAttr.includes('openCheckoutConfirmModal') ||
+        onclickAttr.includes('addMenuItemToCart') ||
+        onclickAttr.includes('confirmCustomCutAdd')
+      ) return;
       if (onclickAttr.includes('clearCart') || onclickAttr.includes('delete')) {
         playPosSound('warn');
       } else {
@@ -863,7 +1161,7 @@
       const container = document.getElementById('toast-container');
       if (!container) return;
       const color = type === 'success' ? 'bg-emerald-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
-      container.innerHTML = `<div class="${color} text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg">${msg}</div>`;
+      container.innerHTML = `<div class="${color} text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg whitespace-nowrap">${msg}</div>`;
       clearTimeout(window.__toastTimer);
       window.__toastTimer = setTimeout(() => {
         container.innerHTML = '';
@@ -933,6 +1231,7 @@
     }
 
     function switchTab(tab) {
+      if (tab !== 'pos') closeMobileCartDrawer();
       const views = {
         pos: document.getElementById('view-pos'),
         history: document.getElementById('view-history'),
@@ -943,12 +1242,21 @@
         if (key === tab) el.classList.remove('hidden');
         else el.classList.add('hidden');
       });
+      // 同步桌機/平板頂部分頁按鈕樣式
       ['pos', 'history', 'menu'].forEach(key => {
         const btn = document.getElementById('tab-' + key);
-        if (!btn) return;
-        btn.className = key === tab
-          ? 'px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1'
-          : 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1';
+        if (btn) {
+          btn.className = key === tab
+            ? 'px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1'
+            : 'px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1';
+        }
+        // 同步手機底部拇指導航列按鈕樣式
+        const mBtn = document.getElementById('m-tab-' + key);
+        if (mBtn) {
+          mBtn.className = key === tab
+            ? 'flex flex-col items-center justify-center py-1 rounded-xl text-orange-600 font-black'
+            : 'flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-bold';
+        }
       });
       if (tab === 'history') renderHistoryView();
       if (tab === 'menu') renderMenuManageTable();
@@ -960,13 +1268,13 @@
       const uberBtn = document.getElementById('type-btn-Uber Eats');
       if (takeBtn) {
         takeBtn.className = type === '外帶'
-          ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+          ? 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black bg-orange-500 text-white transition'
+          : 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
       }
       if (uberBtn) {
         uberBtn.className = type === 'Uber Eats'
-          ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-600 text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
+          ? 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-600 text-white transition'
+          : 'px-2 sm:px-2.5 py-1 rounded-lg text-xs font-black text-slate-300 hover:text-white transition';
       }
       updateHeaderAndCartUI();
     }
@@ -976,7 +1284,7 @@
       if (!container) return;
       container.innerHTML = CATEGORIES.map(cat => {
         const active = currentCategory === cat;
-        return `<button type="button" onclick="selectCategory('${cat}')" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${cat}</button>`;
+        return `<button type="button" onclick="selectCategory('${cat}')" class="px-3.5 py-2 rounded-xl text-xs font-black shrink-0 transition active:scale-95 ${active ? 'bg-slate-900 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${cat}</button>`;
       }).join('');
     }
 
@@ -1002,6 +1310,7 @@
       updateHeaderAndCartUI();
       renderHistoryView();
       syncFullscreenUI();
+      setupDrawerSwipeGesture();
     }
 
     document.addEventListener('DOMContentLoaded', initPOS);
@@ -1047,7 +1356,7 @@
         if (targetIdx === -1) return;
         cart[targetIdx].qty += delta;
         if (cart[targetIdx].qty <= 0) cart.splice(targetIdx, 1);
-        playPosSound('tap');
+        playPosSound('warn');
       } else if (existingIdx !== -1) {
         cart[existingIdx].qty += delta;
         playPosSound('add');
@@ -1073,6 +1382,7 @@
       if (idx === -1) return;
       cart[idx].qty += delta;
       if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      playPosSound(delta > 0 ? 'add' : 'warn');
       renderMenuGrid();
       updateHeaderAndCartUI();
     }
@@ -1082,6 +1392,7 @@
       orderNote = '';
       renderMenuGrid();
       updateHeaderAndCartUI();
+      closeMobileCartDrawer();
       showToast('已清空目前點單', 'info');
     }
 
@@ -1097,7 +1408,29 @@
       html += filtered.map(item => {
         const qtyInCart = getCartItemQtyForMenu(item.id);
         const uberPrice = item.uberPrice !== undefined ? item.uberPrice : calcDefaultUberPrice(item.price);
-        return `<div class="bg-white rounded-2xl border ${qtyInCart > 0 ? 'border-orange-400 ring-1 ring-orange-300' : 'border-slate-200'} p-3 flex flex-col justify-between shadow-2xs transition relative">${qtyInCart > 0 ? `<span class="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-red-600 text-white font-mono-num font-black text-xs flex items-center justify-center shadow">${qtyInCart}</span>` : ''}<div><div class="flex items-center justify-between gap-1 mb-1">${getCategoryBadgeHTML(item.category)}${item.popular ? '<span class="text-[10px] font-black text-orange-600 flex items-center gap-0.5"><i class="ph-fill ph-fire"></i>主打</span>' : ''}</div><div onclick="addMenuItemToCart('${item.id}', 1)" class="font-black text-slate-900 text-sm leading-snug cursor-pointer">${item.name}</div><div class="flex items-baseline gap-1.5 mt-1"><span class="font-mono-num font-black text-base text-orange-600">$${item.price}</span><span class="font-mono-num text-[11px] font-bold text-emerald-700">Uber $${uberPrice}</span></div></div><div class="mt-2.5 flex items-center justify-between gap-1.5"><button type="button" onclick="openCustomCutModal('${item.id}')" class="px-2 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] active:scale-95 transition">切金額</button><div class="flex items-center gap-1">${qtyInCart > 0 ? `<button type="button" onclick="addMenuItemToCart('${item.id}', -1)" class="w-7 h-7 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-minus text-xs"></i></button>` : ''}<button type="button" onclick="addMenuItemToCart('${item.id}', 1)" class="w-7 h-7 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-plus text-xs"></i></button></div></div></div>`;
+        return `
+          <div onclick="addMenuItemToCart('${item.id}', 1)" class="bg-white rounded-2xl border ${qtyInCart > 0 ? 'border-orange-400 ring-2 ring-orange-200' : 'border-slate-200'} p-3 flex flex-col justify-between shadow-2xs transition relative cursor-pointer active:scale-[0.98]">
+            ${qtyInCart > 0 ? `<span class="absolute -top-2 -right-2 min-w-[24px] h-[24px] px-1.5 rounded-full bg-red-600 text-white font-mono-num font-black text-xs flex items-center justify-center shadow-md border-2 border-white">${qtyInCart}</span>` : ''}
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                ${getCategoryBadgeHTML(item.category)}
+                ${item.popular ? '<span class="text-[10px] font-black text-orange-600 flex items-center gap-0.5"><i class="ph-fill ph-fire"></i>主打</span>' : ''}
+              </div>
+              <div class="font-black text-slate-900 text-sm sm:text-[15px] leading-snug">${item.name}</div>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span class="font-mono-num font-black text-base text-orange-600">$${item.price}</span>
+                <span class="font-mono-num text-[11px] font-bold text-emerald-700">Uber $${uberPrice}</span>
+              </div>
+            </div>
+            <div class="mt-2.5 flex items-center justify-between gap-1.5" onclick="event.stopPropagation()">
+              <button type="button" onclick="openCustomCutModal('${item.id}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs active:scale-95 transition">切金額</button>
+              <div class="flex items-center gap-1.5">
+                ${qtyInCart > 0 ? `<button type="button" onclick="addMenuItemToCart('${item.id}', -1)" class="w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-minus text-sm"></i></button>` : ''}
+                <button type="button" onclick="addMenuItemToCart('${item.id}', 1)" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black flex items-center justify-center active:scale-95"><i class="ph-bold ph-plus text-sm"></i></button>
+              </div>
+            </div>
+          </div>
+        `;
       }).join('');
       grid.innerHTML = html || '<div class="col-span-full text-center text-slate-400 py-10 text-sm font-bold">此分類尚無餐點</div>';
     }
@@ -1120,13 +1453,13 @@
       const container = document.getElementById('cart-items-container');
       if (container) {
         if (cart.length === 0) {
-          container.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-400 py-6"><i class="ph ph-shopping-bag-open text-4xl mb-1.5 text-slate-300"></i><p class="font-bold text-sm">尚未點選任何餐點</p><p class="text-xs mt-0.5 text-center px-4">點擊左側菜單加入，或按「切金額」輸入指定價錢</p></div>';
+          container.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-400 py-6"><i class="ph ph-shopping-bag-open text-4xl mb-1.5 text-slate-300"></i><p class="font-bold text-sm">尚未點選任何餐點</p><p class="text-xs mt-0.5 text-center px-4">點擊菜單加入，或按「切金額」輸入指定價錢</p></div>';
         } else {
           container.innerHTML = cart.map(item => {
             const subtotal = item.price * item.qty;
             const uberSubtotal = (item.uberPrice !== undefined ? item.uberPrice : item.price) * item.qty;
             const notesHtml = item.notes && item.notes.length > 0 ? `<div class="mt-1 flex flex-wrap gap-1">${item.notes.map(n => `<span class="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">${n}</span>`).join('')}</div>` : '';
-            return `<div class="p-2.5 rounded-xl border ${item.isCustomPrice ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white'} flex items-start justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-black text-slate-900 text-sm">${item.name}</span>${item.isCustomPrice ? '<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-black">切金額</span>' : ''}</div><div class="text-xs font-mono-num text-slate-500 mt-0.5">$${item.price} × ${item.qty} = <span class="font-bold text-slate-800">$${subtotal}</span>${currentOrderType === 'Uber Eats' ? `<span class="ml-1.5 text-emerald-700 font-bold">(Uber $${uberSubtotal})</span>` : ''}</div>${notesHtml}</div><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="openNoteModal('${item.uid}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">${item.notes && item.notes.length ? '改備註' : '+備註'}</button><button type="button" onclick="changeCartItemQty('${item.uid}', -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">-</button><span class="w-6 text-center font-mono-num font-black text-sm">${item.qty}</span><button type="button" onclick="changeCartItemQty('${item.uid}', 1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">+</button></div></div>`;
+            return `<div class="p-2.5 rounded-xl border ${item.isCustomPrice ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white'} flex items-start justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5 flex-wrap"><span class="font-black text-slate-900 text-sm">${item.name}</span>${item.isCustomPrice ? '<span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-black">切金額</span>' : ''}</div><div class="text-xs font-mono-num text-slate-500 mt-0.5">$${item.price} × ${item.qty} = <span class="font-bold text-slate-800">$${subtotal}</span>${currentOrderType === 'Uber Eats' ? `<span class="ml-1.5 text-emerald-700 font-bold">(Uber $${uberSubtotal})</span>` : ''}</div>${notesHtml}</div><div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="openNoteModal('${item.uid}')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">${item.notes && item.notes.length ? '改備註' : '+備註'}</button><button type="button" onclick="changeCartItemQty('${item.uid}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">-</button><span class="w-6 text-center font-mono-num font-black text-sm">${item.qty}</span><button type="button" onclick="changeCartItemQty('${item.uid}', 1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-black flex items-center justify-center">+</button></div></div>`;
           }).join('');
         }
       }
@@ -1142,6 +1475,30 @@
         if (currentOrderType === 'Uber Eats' && totals.qty > 0) { uberBadge.classList.remove('hidden'); uberBadge.textContent = 'Uber價 $' + totals.uberTotal; }
         else { uberBadge.classList.add('hidden'); }
       }
+
+      // 同步更新直立手機版底部懸浮點單列
+      const mQtyBadge = document.getElementById('mobile-bar-qty-badge');
+      const mTotal = document.getElementById('mobile-bar-total');
+      const mUberTag = document.getElementById('mobile-bar-uber-tag');
+      const mSummary = document.getElementById('mobile-bar-summary');
+      if (mQtyBadge) mQtyBadge.textContent = String(totals.qty);
+      if (mTotal) mTotal.textContent = '$' + totals.baseTotal;
+      if (mUberTag) {
+        if (currentOrderType === 'Uber Eats' && totals.qty > 0) {
+          mUberTag.classList.remove('hidden');
+          mUberTag.textContent = `Uber $${totals.uberTotal}`;
+        } else {
+          mUberTag.classList.add('hidden');
+        }
+      }
+      if (mSummary) {
+        if (cart.length === 0) {
+          mSummary.textContent = `${orderNumStr} · ${currentOrderType} ｜ 點擊上方餐點開始點單`;
+        } else {
+          mSummary.textContent = cart.map(i => `${i.name}×${i.qty}`).join('、');
+        }
+      }
+
       updateChangeDisplay();
     }
 
@@ -1182,12 +1539,12 @@
       const received = parseFloat(input.value);
       if (isNaN(received) || totals.baseTotal === 0) {
         display.textContent = '$0';
-        display.className = 'font-mono-num font-black text-xs text-emerald-600';
+        display.className = 'font-mono-num font-black text-xs text-emerald-600 mt-0.5';
         return;
       }
       const change = received - totals.baseTotal;
       display.textContent = change < 0 ? '-$' + Math.abs(change) : '$' + change;
-      display.className = change < 0 ? 'font-mono-num font-black text-xs text-red-600' : 'font-mono-num font-black text-xs text-emerald-600';
+      display.className = change < 0 ? 'font-mono-num font-black text-xs text-red-600 mt-0.5' : 'font-mono-num font-black text-xs text-emerald-600 mt-0.5';
     }
 
     function openNoteModal(target) {
@@ -1220,7 +1577,7 @@
     function renderNoteTagButtons(containerId, selectedList, onClickName) {
       const container = document.getElementById(containerId);
       if (!container) return;
-      container.innerHTML = QUICK_NOTES.map(tag => `<button type="button" onclick="${onClickName}('${tag}')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ${selectedList.includes(tag) ? 'bg-red-600 text-white border-red-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">${tag}</button>`).join('');
+      container.innerHTML = QUICK_NOTES.map(tag => `<button type="button" onclick="${onClickName}('${tag}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${selectedList.includes(tag) ? 'bg-red-600 text-white border-red-600' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'}">${tag}</button>`).join('');
     }
 
     function toggleTempNoteTag(tag) {
@@ -1303,9 +1660,134 @@
       showToast(`已加入 ${itemName}`, 'success');
     }
 
-    // 執行結帳：寫入歷史、遞增單號、播報語音、顯示出單預覽並自動觸發藍牙出單
-    function checkoutOrder() {
-      if (cart.length === 0) { showToast('請先點選餐點再結帳', 'warning'); return; }
+    // =========================================================================
+    // ★ 結帳前「向客戶確認訂單」視窗邏輯
+    // =========================================================================
+    function buildDraftOrderSnapshot() {
+      const totals = getCartTotals();
+      const receivedInput = document.getElementById('cash-received-input');
+      const rawReceived = receivedInput ? parseFloat(receivedInput.value) : NaN;
+      const received = !isNaN(rawReceived) ? rawReceived : totals.baseTotal;
+      const change = Math.max(0, received - totals.baseTotal);
+      return {
+        orderNumber: currentOrderNumber,
+        orderNumFormatted: formatOrderNum(currentOrderNumber),
+        orderType: currentOrderType,
+        items: cart.map(c => ({ ...c })),
+        orderNote,
+        totalQty: totals.qty,
+        totalAmount: totals.baseTotal,
+        uberTotalAmount: totals.uberTotal,
+        receivedAmount: received,
+        changeAmount: change
+      };
+    }
+
+    function renderCheckoutConfirmContent() {
+      const draft = buildDraftOrderSnapshot();
+      const isUber = draft.orderType === 'Uber Eats';
+      const numEl = document.getElementById('confirm-order-num');
+      const typeEl = document.getElementById('confirm-order-type');
+      const qtyEl = document.getElementById('confirm-total-qty');
+      const listEl = document.getElementById('confirm-items-list');
+      const noteBox = document.getElementById('confirm-order-note-box');
+      const mainAmtEl = document.getElementById('confirm-main-amount');
+      const uberRefEl = document.getElementById('confirm-uber-ref-amount');
+      const recEl = document.getElementById('confirm-received-amount');
+      const chgEl = document.getElementById('confirm-change-amount');
+
+      if (numEl) numEl.textContent = draft.orderNumFormatted;
+      if (typeEl) {
+        typeEl.textContent = draft.orderType;
+        typeEl.className = isUber
+          ? 'px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-black text-xs'
+          : 'px-2.5 py-1 rounded-xl bg-orange-100 text-orange-800 font-black text-xs';
+      }
+      if (qtyEl) qtyEl.textContent = `共 ${draft.totalQty} 件`;
+
+      if (listEl) {
+        listEl.innerHTML = draft.items.map(item => {
+          const unit = isUber ? (item.uberPrice ?? item.price) : item.price;
+          const sub = unit * item.qty;
+          const noteHtml = item.notes && item.notes.length
+            ? `<div class="text-[11px] font-bold text-red-600 mt-0.5">↳ ${item.notes.join('、')}</div>`
+            : '';
+          return `
+            <div class="flex items-start justify-between gap-2 text-xs pb-1.5 border-b border-dashed border-slate-100 last:border-none">
+              <div class="min-w-0">
+                <span class="font-black text-slate-900">${item.name}</span>
+                <span class="font-mono-num font-bold text-slate-500 ml-1">×${item.qty}</span>
+                ${noteHtml}
+              </div>
+              <span class="font-mono-num font-black text-slate-900 shrink-0">$${sub}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (noteBox) {
+        if (draft.orderNote) {
+          noteBox.classList.remove('hidden');
+          noteBox.textContent = `整單備註：${draft.orderNote}`;
+        } else {
+          noteBox.classList.add('hidden');
+        }
+      }
+
+      const mainTotal = isUber ? draft.uberTotalAmount : draft.totalAmount;
+      if (mainAmtEl) mainAmtEl.textContent = '$' + mainTotal;
+      if (uberRefEl) {
+        if (isUber) {
+          uberRefEl.classList.remove('hidden');
+          uberRefEl.textContent = `店內原價對照：$${draft.totalAmount}`;
+        } else {
+          uberRefEl.classList.add('hidden');
+        }
+      }
+      if (recEl) recEl.textContent = '$' + draft.receivedAmount;
+      if (chgEl) chgEl.textContent = '$' + draft.changeAmount;
+    }
+
+    // 步驟一：按下結帳按鈕，先彈出「向客戶確認」視窗
+    function openCheckoutConfirmModal() {
+      if (cart.length === 0) {
+        showToast('請先點選餐點再結帳', 'warning');
+        return;
+      }
+      playPosSound('prompt');
+      renderCheckoutConfirmContent();
+      const modal = document.getElementById('checkout-confirm-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeCheckoutConfirmModal() {
+      const modal = document.getElementById('checkout-confirm-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // 在確認視窗內直接切換收款面額並同步更新找零
+    function adjustConfirmReceived(val) {
+      if (val === 'exact') setReceivedExact();
+      else setReceivedCash(val);
+      renderCheckoutConfirmContent();
+    }
+
+    // 確認視窗內按「唸給客人聽」，先語音向客人複誦確認
+    function speakConfirmToCustomer() {
+      const draft = buildDraftOrderSnapshot();
+      speakCheckoutOrder(draft, true);
+    }
+
+    // 步驟二：客戶確認無誤後，正式寫入訂單、跳號、播報、出單
+    function finalizeCheckoutOrder() {
+      if (cart.length === 0) return;
+      closeCheckoutConfirmModal();
       const totals = getCartTotals();
       const receivedInput = document.getElementById('cash-received-input');
       const rawReceived = receivedInput ? parseFloat(receivedInput.value) : NaN;
@@ -1335,8 +1817,9 @@
       cart = [];
       orderNote = '';
       if (receivedInput) receivedInput.value = '';
+      closeMobileCartDrawer();
       playPosSound('checkout');
-      speakCheckoutOrder(order);
+      speakCheckoutOrder(order, false);
       renderMenuGrid();
       updateHeaderAndCartUI();
       renderReceiptPreview(order);
