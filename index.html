@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
-    body {
+    html, body {
       font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
       background-color: #f1f5f9;
-      overscroll-behavior: none;
+      overscroll-behavior-x: none;
     }
     .font-mono-num {
       font-variant-numeric: tabular-nums;
@@ -24,6 +24,14 @@
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
+    }
+    #menu-grid,
+    #view-history,
+    #view-menu,
+    #chat-messages-box,
+    [data-cart-items] {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
     }
     @media print {
       body * {
@@ -119,15 +127,15 @@
   </header>
 
   <main class="flex-1 min-h-0 overflow-hidden relative">
-    <section id="view-pos" class="h-full w-full flex flex-col sm:flex-row overflow-hidden">
-      <div class="flex-1 min-w-0 flex flex-col bg-slate-100 sm:border-r border-slate-200 pb-28 sm:pb-0">
+    <section id="view-pos" class="h-full min-h-0 w-full flex flex-col sm:flex-row overflow-hidden">
+      <div class="flex-1 min-h-0 min-w-0 flex flex-col bg-slate-100 sm:border-r border-slate-200 pb-28 sm:pb-0">
         <div id="category-tabs" class="px-2.5 sm:px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
-        <div id="menu-grid" class="flex-1 overflow-y-auto p-2.5 sm:p-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 content-start"></div>
+        <div id="menu-grid" class="flex-1 min-h-0 overflow-y-auto touch-pan-y p-2.5 sm:p-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5 content-start"></div>
       </div>
       <aside id="desktop-cart-aside" class="hidden sm:flex w-[44%] min-w-[300px] max-w-[460px] bg-white flex-col h-full shrink-0"></aside>
     </section>
 
-    <section id="view-history" class="hidden h-full w-full overflow-y-auto p-3 sm:p-4 pb-24 sm:pb-4 space-y-4 bg-slate-100">
+    <section id="view-history" class="hidden h-full min-h-0 w-full overflow-y-auto touch-pan-y p-3 sm:p-4 pb-28 sm:pb-4 space-y-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -175,7 +183,7 @@
       </div>
     </section>
 
-    <section id="view-menu" class="hidden h-full w-full overflow-y-auto p-3 sm:p-4 pb-24 sm:pb-4 bg-slate-100">
+    <section id="view-menu" class="hidden h-full min-h-0 w-full overflow-y-auto touch-pan-y p-3 sm:p-4 pb-28 sm:pb-4 bg-slate-100">
       <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div><h2 class="font-black text-base text-slate-900">菜單與 Uber Eats 價格管理</h2><p class="text-xs text-slate-500">可單獨調整店內原價與 Uber Eats 平台售價</p></div>
@@ -195,7 +203,7 @@
       </div>
     </section>
 
-    <section id="view-chat" class="hidden h-full w-full flex flex-col bg-slate-100 pb-24 sm:pb-0">
+    <section id="view-chat" class="hidden h-full min-h-0 w-full flex flex-col bg-slate-100 pb-28 sm:pb-0">
       <div class="px-3 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2">
           <span id="chat-sync-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
@@ -224,7 +232,7 @@
         <button type="button" onclick="unpinChatMessage()" class="text-amber-700 hover:text-amber-950 font-black shrink-0">取消置頂</button>
       </div>
 
-      <div id="chat-messages-box" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+      <div id="chat-messages-box" class="flex-1 min-h-0 overflow-y-auto touch-pan-y p-3 space-y-2.5"></div>
 
       <div class="px-2.5 py-1.5 bg-white border-t border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
         <button type="button" onclick="sendQuickNotice('【備料提醒】大腸圈、嘴巴肉、肝連先切備盤', 'notice')" class="px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold shrink-0">備料提醒</button>
@@ -259,7 +267,7 @@
       <button type="button" id="m-tab-menu" onclick="switchTab('menu')" class="flex flex-col items-center gap-0.5 text-slate-500"><i class="ph-bold ph-sliders text-lg"></i><span>菜單價格</span></button>
       <button type="button" id="m-tab-chat" onclick="switchTab('chat')" class="relative flex flex-col items-center gap-0.5 text-slate-500">
         <i class="ph-bold ph-chats-circle text-lg"></i><span>員工通知</span>
-        <span id="m-chat-unread-badge" class="hidden absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-mono-num font-black items-center justify-center">0</span>
+        <span id="m-chat-unread-badge" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-mono-num font-black items-center justify-center">0</span>
       </button>
     </nav>
   </div>
@@ -279,7 +287,7 @@
       </div>
     </div>
     <div data-note-banner class="hidden px-3 py-1.5 bg-red-50 border-b border-red-200 text-red-700 text-xs font-bold items-center justify-between shrink-0"><span data-note-text class="truncate"></span><button type="button" onclick="clearOrderNote()" class="ml-2 text-red-500 hover:text-red-800">×</button></div>
-    <div data-cart-items class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/50"></div>
+    <div data-cart-items class="flex-1 min-h-0 overflow-y-auto touch-pan-y p-2.5 space-y-2 bg-slate-50/50"></div>
     <div class="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
       <div class="grid grid-cols-5 gap-1">
         <button type="button" onclick="setReceivedExact()" class="py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">剛好</button>
@@ -394,7 +402,7 @@
     let voiceLang = 'zh', receiptPrintMode = 'both', activePreviewOrder = null, activeTwAudio = null, lastClickSoundAt = 0;
 
     let chatMessages = [], currentChatRole = '老闆', pinnedNoticeText = '';
-    let chatPollTimer = null, lastRenderedSignature = '', isChatPulling = false, lastManualRefreshAt = 0;
+    let chatPollTimer = null, lastRenderedSignature = '', isChatPulling = false, lastManualRefreshAt = 0, lastCloudUpdatedAt = 0;
 
     function mountCartPanels() {
       const tpl = document.getElementById('cart-panel-template'), aside = document.getElementById('desktop-cart-aside'), drawer = document.getElementById('mobile-drawer-panel');
@@ -717,8 +725,10 @@
       const endpoint = getChatEndpoint();
       if (!endpoint) return;
       try {
-        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ updatedAt: Date.now(), pinned: pinnedNoticeText, messages: chatMessages.slice(-100) }) });
+        const nowTs = Date.now();
+        const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ updatedAt: nowTs, pinned: pinnedNoticeText, messages: chatMessages.slice(-100) }) });
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        lastCloudUpdatedAt = nowTs;
         setChatSyncStatus('online', '每 20 秒同步');
       } catch (e) {
         setChatSyncStatus('warn', '離線備份中');
@@ -747,6 +757,9 @@
         setChatSyncStatus('online', '每 20 秒同步');
         const data = await res.json();
         if (!data) { if (manual) showToast('已是最新狀態', 'info'); return; }
+        const remoteTs = Number(data.updatedAt || 0);
+        if (remoteTs && remoteTs < lastCloudUpdatedAt && !manual) return;
+        if (remoteTs) lastCloudUpdatedAt = remoteTs;
         const remoteMsgs = Array.isArray(data.messages) ? data.messages : [];
         const remotePin = typeof data.pinned === 'string' ? data.pinned : '';
         const sig = JSON.stringify({ remotePin, ids: remoteMsgs.map(m => `${m.id}:${(m.ackBy || []).join(',')}`) });
