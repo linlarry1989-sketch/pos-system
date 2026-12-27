@@ -491,6 +491,19 @@
       } catch (e) {}
     }
 
+    function speakNewOrderAlert() {
+      if (posMuted) return;
+      playPosSound('add');
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('您有一個新訂單');
+        u.lang = 'zh-TW';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
     function numberToTaiwaneseTokens(num) { const n = Math.floor(Math.abs(Number(num) || 0)); if (n === 0) return ['0']; if (n > 9999) return String(n).split(''); const t = [], q = Math.floor(n / 1000), b = Math.floor((n % 1000) / 100), s = Math.floor((n % 100) / 10), g = n % 10; if (q > 0) t.push(String(q), 'thousand'); if (b > 0) t.push(String(b), 'hundred'); else if (q > 0 && (s > 0 || g > 0)) t.push('0'); if (s > 0) { if (!(s === 1 && q === 0 && b === 0)) t.push(String(s)); t.push('ten'); } else if (b > 0 && g > 0) t.push('0'); if (g > 0) t.push(String(g)); return t; }
     async function playTaiwaneseSequence(tokens) { for (const tok of tokens) { if (posMuted) return false; const ok = await new Promise(res => { const a = new Audio(`${SHOP_CONFIG.TAIWANESE_AUDIO_DIR}${tok}.mp3`); activeTwAudio = a; a.onended = () => res(true); a.onerror = () => res(false); a.play().catch(() => res(false)); }); if (!ok) return false; } return true; }
     function speakMandarinOrder(order) { if (posMuted || !('speechSynthesis' in window)) return; try { window.speechSynthesis.cancel(); const isUber = order.orderType === 'Uber Eats', seq = parseInt(order.orderNumber, 10) || 1, mainTotal = isUber ? (order.uberTotalAmount || order.totalAmount) : order.totalAmount; let txt = `${isUber ? 'Uber Eats' : '外帶'}，${seq} 號，總計 ${mainTotal} 元`; if (!isUber && order.changeAmount > 0) txt += `，找零 ${order.changeAmount} 元`; const u = new SpeechSynthesisUtterance(txt); u.lang = 'zh-TW'; u.rate = 1.08; window.speechSynthesis.speak(u); } catch (e) {} }
@@ -561,8 +574,8 @@
       if (btCharacteristic) printViaBluetoothESC(order).catch(() => {});
       renderHistoryView(); closeOnlineQueueModal(); showToast(`已接單 ${formattedNum}，正在出單`, 'success');
     }
-    function seedTestOnlineOrder() { const q = getOnlineQueue(); q.unshift({ id: 'ONL-' + Date.now(), customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] }); saveOnlineQueue(q); renderOnlineQueueList(); playPosSound('add'); }
-    function initOnlineQueueWatcher() { _lastKnownQueueCount = getOnlineQueue().length; updateOnlineQueueBadge(); window.addEventListener('storage', e => { if (e.key === STORAGE_KEYS.ONLINE_QUEUE) { const q = getOnlineQueue(); updateOnlineQueueBadge(); const m = document.getElementById('online-queue-modal'); if (m && !m.classList.contains('hidden')) renderOnlineQueueList(); if (q.length > _lastKnownQueueCount) { playPosSound('add'); showToast(`新線上點餐！共 ${q.length} 筆待接單`, 'success'); } _lastKnownQueueCount = q.length; } }); setInterval(() => { const q = getOnlineQueue(); if (q.length !== _lastKnownQueueCount) { updateOnlineQueueBadge(); if (q.length > _lastKnownQueueCount) playPosSound('add'); _lastKnownQueueCount = q.length; } }, 4000); }
+    function seedTestOnlineOrder() { const q = getOnlineQueue(); q.unshift({ id: 'ONL-' + Date.now(), customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] }); saveOnlineQueue(q); renderOnlineQueueList(); speakNewOrderAlert(); }
+    function initOnlineQueueWatcher() { _lastKnownQueueCount = getOnlineQueue().length; updateOnlineQueueBadge(); window.addEventListener('storage', e => { if (e.key === STORAGE_KEYS.ONLINE_QUEUE) { const q = getOnlineQueue(); updateOnlineQueueBadge(); const m = document.getElementById('online-queue-modal'); if (m && !m.classList.contains('hidden')) renderOnlineQueueList(); if (q.length > _lastKnownQueueCount) { speakNewOrderAlert(); showToast(`新線上點餐！共 ${q.length} 筆待接單`, 'success'); } _lastKnownQueueCount = q.length; } }); setInterval(() => { const q = getOnlineQueue(); if (q.length !== _lastKnownQueueCount) { updateOnlineQueueBadge(); if (q.length > _lastKnownQueueCount) speakNewOrderAlert(); _lastKnownQueueCount = q.length; } }, 4000); }
 
     function renderOnlineOrderingView() {
       const shareInp = document.getElementById('online-share-url'); if (shareInp) shareInp.value = `${location.origin}${location.pathname}?order=1`;
