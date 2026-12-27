@@ -19,15 +19,16 @@
     #menu-grid > div, #online-menu-grid > div { min-width: 0; overflow: hidden; }
     .menu-card-banner {
       width: 100%;
-      aspect-ratio: 4 / 3;
+      min-height: 96px;
       border-radius: 0.85rem;
       border: 2px solid var(--card-border, #cbd5e1);
       background: var(--card-bg, #f8fafc);
-      padding: 0.65rem;
+      padding: 0.55rem 0.65rem;
       margin-bottom: 0.5rem;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      gap: 0.35rem;
     }
     .menu-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
     .menu-card-cat {
@@ -41,20 +42,19 @@
     }
     .menu-card-title {
       color: var(--card-text, #0f172a);
-      font-size: clamp(1.15rem, 2.2vw, 1.65rem);
+      font-size: clamp(1rem, 1.4vw, 1.25rem);
       font-weight: 900;
-      line-height: 1.18;
+      line-height: 1.25;
       text-align: center;
       word-break: break-word;
-      margin: auto 0;
     }
     .menu-card-bottom { display: flex; justify-content: flex-end; }
     .menu-card-price {
-      padding: 0.2rem 0.6rem;
+      padding: 0.18rem 0.55rem;
       border-radius: 0.65rem;
       background: #0f172a;
       color: #fb923c;
-      font-size: 0.95rem;
+      font-size: 0.88rem;
       font-weight: 900;
       line-height: 1.2;
       font-variant-numeric: tabular-nums;
@@ -414,6 +414,7 @@
     };
     const CHAT_LOCAL_KEY = SHOP_CONFIG.STORAGE_PREFIX + 'staff_chat_v1';
     const CHAT_PIN_LOCAL_KEY = SHOP_CONFIG.STORAGE_PREFIX + 'staff_chat_pin_v1';
+    const ONLINE_CHANNEL_NAME = SHOP_CONFIG.STORAGE_PREFIX + 'online_orders_channel';
     const UBER_EXACT_OVERRIDES = { '大腸圈': 85, '嘴巴肉': 95, '肝連': 95, '米苔目湯': 70, '油豆腐': 45, '龍鳳腿': 25 };
     const DEFAULT_MENU = [
       { id: 'm1', name: '大腸圈', price: 60, uberPrice: 85, category: '主食', popular: true },
@@ -460,7 +461,8 @@
     let cashReceivedValue = '';
     let btDevice = null, btCharacteristic = null, posInitialized = false, posAudioCtx = null, posMuted = false;
     let voiceLang = 'zh', receiptPrintMode = 'both', activePreviewOrder = null, activeTwAudio = null;
-    let chatMessages = [], currentChatRole = '老闆', pinnedNoticeText = '', _lastKnownQueueCount = 0;
+    let chatMessages = [], currentChatRole = '老闆', pinnedNoticeText = '';
+    let posOrderChannel = null, posAudioUnlocked = false, _lastKnownQueueCount = 0, _lastAnnouncedOrderIds = new Set(), _pendingVoiceAlert = false;
 
     function escHtml(s = '') { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
     function menuCardHTML(name, category, price = '') {
@@ -481,7 +483,7 @@
     function closeMoreMenu() { const m = document.getElementById('mobile-more-menu'); if (m) m.classList.add('hidden'); }
     function clearSwipeTransform() { const mainEl = document.querySelector('main'); if (mainEl) { mainEl.style.transition = ''; mainEl.style.transform = ''; } }
 
-    function getAudioContext() { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!posAudioCtx) posAudioCtx = new C(); if (posAudioCtx.state === 'suspended') posAudioCtx.resume(); return posAudioCtx; }
+    function getAudioContext() { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; if (!posAudioCtx) posAudioCtx = new C(); if (posAudioCtx.state === 'suspended') posAudioCtx.resume().catch(() => {}); return posAudioCtx; }
     function playPosSound(type = 'add') {
       if (posMuted) return;
       try {
@@ -491,8 +493,14 @@
       } catch (e) {}
     }
 
-    function speakNewOrderAlert() {
-      if (posMuted) return;
+    function unlockPosAudioAndSpeech() {
+      posAudioUnlocked = true;
+      try { const ctx = getAudioContext(); if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) {}
+      if (_pendingVoiceAlert) { _pendingVoiceAlert = false; speakNewOrderAlert(true); }
+    }
+
+    function speakNewOrderAlert(force = false) {
+      if (posMuted && !force) return;
       playPosSound('add');
       if (!('speechSynthesis' in window)) return;
       try {
@@ -500,8 +508,14 @@
         const u = new SpeechSynthesisUtterance('您有一個新訂單');
         u.lang = 'zh-TW';
         u.rate = 1.05;
+        u.volume = 1;
+        u.onerror = () => { if (!posAudioUnlocked) _pendingVoiceAlert = true; };
         window.speechSynthesis.speak(u);
-      } catch (e) {}
+      } catch (e) { _pendingVoiceAlert = true; }
+    }
+
+    function broadcastNewOrderAlert(queueSnapshot) {
+      try { if (posOrderChannel) posOrderChannel.postMessage({ type: 'NEW_ONLINE_ORDER', ts: Date.now(), queue: queueSnapshot || getOnlineQueue() }); } catch (e) {}
     }
 
     function numberToTaiwaneseTokens(num) { const n = Math.floor(Math.abs(Number(num) || 0)); if (n === 0) return ['0']; if (n > 9999) return String(n).split(''); const t = [], q = Math.floor(n / 1000), b = Math.floor((n % 1000) / 100), s = Math.floor((n % 100) / 10), g = n % 10; if (q > 0) t.push(String(q), 'thousand'); if (b > 0) t.push(String(b), 'hundred'); else if (q > 0 && (s > 0 || g > 0)) t.push('0'); if (s > 0) { if (!(s === 1 && q === 0 && b === 0)) t.push(String(s)); t.push('ten'); } else if (b > 0 && g > 0) t.push('0'); if (g > 0) t.push(String(g)); return t; }
@@ -574,8 +588,65 @@
       if (btCharacteristic) printViaBluetoothESC(order).catch(() => {});
       renderHistoryView(); closeOnlineQueueModal(); showToast(`已接單 ${formattedNum}，正在出單`, 'success');
     }
-    function seedTestOnlineOrder() { const q = getOnlineQueue(); q.unshift({ id: 'ONL-' + Date.now(), customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] }); saveOnlineQueue(q); renderOnlineQueueList(); speakNewOrderAlert(); }
-    function initOnlineQueueWatcher() { _lastKnownQueueCount = getOnlineQueue().length; updateOnlineQueueBadge(); window.addEventListener('storage', e => { if (e.key === STORAGE_KEYS.ONLINE_QUEUE) { const q = getOnlineQueue(); updateOnlineQueueBadge(); const m = document.getElementById('online-queue-modal'); if (m && !m.classList.contains('hidden')) renderOnlineQueueList(); if (q.length > _lastKnownQueueCount) { speakNewOrderAlert(); showToast(`新線上點餐！共 ${q.length} 筆待接單`, 'success'); } _lastKnownQueueCount = q.length; } }); setInterval(() => { const q = getOnlineQueue(); if (q.length !== _lastKnownQueueCount) { updateOnlineQueueBadge(); if (q.length > _lastKnownQueueCount) speakNewOrderAlert(); _lastKnownQueueCount = q.length; } }, 4000); }
+    function seedTestOnlineOrder() {
+      const q = getOnlineQueue();
+      const order = { id: 'ONL-' + Date.now(), customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] };
+      q.unshift(order);
+      saveOnlineQueue(q);
+      _lastAnnouncedOrderIds.add(order.id);
+      _lastKnownQueueCount = q.length;
+      renderOnlineQueueList();
+      broadcastNewOrderAlert(q);
+      speakNewOrderAlert();
+    }
+    function checkAndAnnounceQueueChanges(source = 'poll') {
+      const q = getOnlineQueue();
+      updateOnlineQueueBadge();
+      const modal = document.getElementById('online-queue-modal');
+      if (modal && !modal.classList.contains('hidden')) renderOnlineQueueList();
+      const unseenIds = q.map(o => o && o.id).filter(id => id && !_lastAnnouncedOrderIds.has(id));
+      if (unseenIds.length > 0 || q.length > _lastKnownQueueCount) {
+        q.forEach(o => { if (o && o.id) _lastAnnouncedOrderIds.add(o.id); });
+        _lastKnownQueueCount = q.length;
+        speakNewOrderAlert();
+        showToast(`新線上點餐！共 ${q.length} 筆待接單`, 'success');
+        return;
+      }
+      _lastKnownQueueCount = q.length;
+      if (source === 'channel') speakNewOrderAlert();
+    }
+    function initOnlineQueueWatcher() {
+      const initialQueue = getOnlineQueue();
+      _lastKnownQueueCount = initialQueue.length;
+      initialQueue.forEach(o => { if (o && o.id) _lastAnnouncedOrderIds.add(o.id); });
+      updateOnlineQueueBadge();
+
+      ['pointerdown', 'keydown', 'touchstart'].forEach(ev => {
+        window.addEventListener(ev, unlockPosAudioAndSpeech, { passive: true });
+      });
+
+      if ('BroadcastChannel' in window) {
+        try {
+          posOrderChannel = new BroadcastChannel(ONLINE_CHANNEL_NAME);
+          posOrderChannel.onmessage = event => {
+            if (event && event.data && event.data.type === 'NEW_ONLINE_ORDER') checkAndAnnounceQueueChanges('channel');
+          };
+        } catch (e) {}
+      }
+
+      window.addEventListener('storage', e => {
+        if (e.key === STORAGE_KEYS.ONLINE_QUEUE) checkAndAnnounceQueueChanges('storage');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          unlockPosAudioAndSpeech();
+          checkAndAnnounceQueueChanges('visible');
+        }
+      });
+
+      setInterval(() => checkAndAnnounceQueueChanges('poll'), 2500);
+    }
 
     function renderOnlineOrderingView() {
       const shareInp = document.getElementById('online-share-url'); if (shareInp) shareInp.value = `${location.origin}${location.pathname}?order=1`;
@@ -589,7 +660,23 @@
     }
     function addOnlineCartItem(menuId) { const m = menuItems.find(x => x.id === menuId); if (!m) return; const f = onlineCart.find(i => i.menuId === menuId); if (f) f.qty += 1; else onlineCart.push({ menuId: m.id, name: m.name, price: m.price, uberPrice: m.uberPrice, qty: 1, note: '' }); playPosSound('add'); renderOnlineCart(); }
     function renderOnlineCart() { const l = document.getElementById('online-cart-list'), t = document.getElementById('online-cart-total'); const sum = onlineCart.reduce((s, i) => s + i.price * i.qty, 0); if (t) t.textContent = '$' + sum; if (!l) return; if (!onlineCart.length) { l.innerHTML = '<div class="text-slate-400 text-center py-6">尚未選擇餐點</div>'; return; } l.innerHTML = onlineCart.map((i, idx) => `<div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="font-bold">${escHtml(i.name)} × ${i.qty}</span><div class="flex items-center gap-1.5"><span class="font-mono-num text-slate-700">$${i.price * i.qty}</span><button type="button" onclick="onlineCart.splice(${idx},1);renderOnlineCart();" class="text-rose-600 font-black px-1">×</button></div></div>`).join(''); }
-    function submitOnlineOrder() { if (!onlineCart.length) { showToast('請先加入餐點', 'warning'); return; } const name = (document.getElementById('online-customer-name')?.value || '').trim(), phone = (document.getElementById('online-customer-phone')?.value || '').trim(), note = (document.getElementById('online-order-note')?.value || '').trim(), total = onlineCart.reduce((s, i) => s + i.price * i.qty, 0), q = getOnlineQueue(); q.unshift({ id: 'ONL-' + Date.now(), customerName: [name, phone ? `(${phone})` : ''].filter(Boolean).join(' ') || 'QR 掃碼客', phone, createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: note, total, items: onlineCart.map(i => ({ ...i })) }); saveOnlineQueue(q); _lastKnownQueueCount = q.length; onlineCart = []; document.getElementById('online-customer-name').value = ''; document.getElementById('online-customer-phone').value = ''; document.getElementById('online-order-note').value = ''; renderOnlineCart(); playPosSound('checkout'); showToast('已送出線上訂單！請等候叫號取餐', 'success'); }
+    function submitOnlineOrder() {
+      if (!onlineCart.length) { showToast('請先加入餐點', 'warning'); return; }
+      const name = (document.getElementById('online-customer-name')?.value || '').trim(), phone = (document.getElementById('online-customer-phone')?.value || '').trim(), note = (document.getElementById('online-order-note')?.value || '').trim(), total = onlineCart.reduce((s, i) => s + i.price * i.qty, 0), q = getOnlineQueue();
+      const order = { id: 'ONL-' + Date.now(), customerName: [name, phone ? `(${phone})` : ''].filter(Boolean).join(' ') || 'QR 掃碼客', phone, createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: note, total, items: onlineCart.map(i => ({ ...i })) };
+      q.unshift(order);
+      saveOnlineQueue(q);
+      _lastAnnouncedOrderIds.add(order.id);
+      _lastKnownQueueCount = q.length;
+      broadcastNewOrderAlert(q);
+      onlineCart = [];
+      document.getElementById('online-customer-name').value = '';
+      document.getElementById('online-customer-phone').value = '';
+      document.getElementById('online-order-note').value = '';
+      renderOnlineCart();
+      playPosSound('checkout');
+      showToast('已送出線上訂單！請等候叫號取餐', 'success');
+    }
     function copyOnlineShareUrl() { const url = `${location.origin}${location.pathname}?order=1`; navigator.clipboard?.writeText(url).catch(() => {}); showToast('已複製線上點餐連結', 'success'); }
 
     function setOrderType(type) { currentOrderType = type; const tBtn = document.getElementById('type-btn-外帶'), uBtn = document.getElementById('type-btn-Uber Eats'); if (tBtn) tBtn.className = type === '外帶' ? 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black bg-orange-500 text-white transition' : 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black text-slate-300 transition'; if (uBtn) uBtn.className = type === 'Uber Eats' ? 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black bg-emerald-600 text-white transition' : 'px-2 py-1 rounded-lg text-[11px] sm:text-xs font-black text-slate-300 transition'; updateHeaderAndCartUI(); }
