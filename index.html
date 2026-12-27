@@ -223,7 +223,10 @@
               <div class="text-[11px] text-slate-500">客人掃描後直接進入免抽成線上點餐頁（?order=1）。</div>
               <button type="button" onclick="printOnlineQrStand()" class="mt-1 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black">列印立牌</button>
             </div>
-            <div id="online-qr-box" class="p-2.5 rounded-2xl border-2 border-dashed border-slate-300 bg-white shrink-0"></div>
+            <div class="shrink-0">
+              <div id="online-qr-box" class="p-2.5 rounded-2xl border-2 border-dashed border-slate-300 bg-white"></div>
+              <div id="online-qr-meta" class="mt-2 flex items-center justify-between gap-2 text-[11px] font-bold text-slate-600"></div>
+            </div>
           </div>
         </div>
 
@@ -239,14 +242,15 @@
           <div class="lg:sticky lg:top-4 bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col justify-between space-y-3 min-w-0">
             <div class="space-y-3">
               <h3 class="font-black text-sm text-slate-900">線上點單購物車</h3>
+              <div id="online-order-receipt-card" class="hidden"></div>
               <div id="online-cart-list" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
-              <div class="space-y-2 pt-2 border-t border-slate-100">
+              <div id="online-customer-form" class="space-y-2 pt-2 border-t border-slate-100">
                 <input id="online-customer-name" type="text" placeholder="取餐稱呼（例：王小姐）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
                 <input id="online-customer-phone" type="tel" inputmode="tel" placeholder="手機末三碼或聯絡電話（選填）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
                 <input id="online-order-note" type="text" placeholder="備註（例：加辣、醬油膏分開）" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
               </div>
             </div>
-            <div class="space-y-2 pt-3 border-t border-slate-200">
+            <div id="online-checkout-footer" class="space-y-2 pt-3 border-t border-slate-200">
               <div class="flex items-center justify-between font-black">
                 <span class="text-sm text-slate-700">線上應付合計</span>
                 <span id="online-cart-total" class="text-xl font-mono-num text-orange-600">$0</span>
@@ -464,6 +468,7 @@
     const SHOP_CONFIG = { SHOP_NAME: '中興大腸圈', STORAGE_PREFIX: 'zx_pos_', TAIWANESE_AUDIO_DIR: './taiwanese_audio/' };
     const CATEGORIES = ['全部', '主食', '小菜', '湯類', '客製化'];
     const QUICK_NOTES = ['加辣', '小辣', '不加芹菜', '不加薑絲', '醬油膏分開', '切小塊一點'];
+    const QR_TTL_SECONDS = 60;
     const STORAGE_KEYS = {
       MENU: SHOP_CONFIG.STORAGE_PREFIX + 'menu_v3',
       HISTORY: SHOP_CONFIG.STORAGE_PREFIX + 'history_v1',
@@ -527,6 +532,7 @@
     let voiceLang = 'zh', receiptPrintMode = 'both', activePreviewOrder = null, activeTwAudio = null;
     let chatMessages = [], currentChatRole = '老闆', pinnedNoticeText = '';
     let posOrderChannel = null, posAudioUnlocked = false, _lastKnownQueueCount = 0, _lastAnnouncedOrderIds = new Set(), _pendingVoiceAlert = false;
+    let onlineQrTimer = null, onlineQrExpiresAt = 0, onlineQrNonce = '';
 
     function escHtml(s = '') { return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
     function menuCardHTML(name, category, price = '') {
@@ -616,6 +622,7 @@
 
     function switchTab(tab) {
       clearSwipeTransform();
+      if (tab !== 'online' && onlineQrTimer) { clearInterval(onlineQrTimer); onlineQrTimer = null; }
       ['pos', 'online', 'history', 'menu', 'chat'].forEach(k => {
         const v = document.getElementById('view-' + k); if (v) v.classList[k === tab ? 'remove' : 'add']('hidden');
         const b = document.getElementById('tab-' + k); if (b) b.className = k === tab ? 'relative px-2.5 py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 flex items-center gap-1' : 'relative px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1';
@@ -636,7 +643,7 @@
     function renderOnlineQueueList() {
       const c = document.getElementById('online-queue-list'); if (!c) return; const q = getOnlineQueue(); updateOnlineQueueBadge();
       if (!q.length) { c.innerHTML = '<div class="py-14 text-center text-slate-400"><i class="ph-duotone ph-tray text-5xl mb-3 text-slate-600"></i><p class="font-bold text-base text-slate-300">目前沒有線上待接單</p></div>'; return; }
-      c.innerHTML = q.map(order => `<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4 shadow-md"><div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-700"><div class="flex items-center gap-2.5"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-black">線上外帶</span><span class="font-bold text-base text-white">${escHtml(order.customerName || order.phone || '現場掃碼客')}</span><span class="text-xs text-slate-400 font-mono">${escHtml(order.createdAt || '')}</span></div><div class="text-xl font-black text-amber-400 font-mono">$${order.total || 0}</div></div><div class="space-y-1 mb-4">${(order.items || []).map(i => `<div class="flex justify-between text-sm py-1 border-b border-slate-700/60 last:border-none"><span class="font-bold text-slate-100">${escHtml(i.name)}</span><span class="text-slate-300 font-mono">x${i.qty} $${(i.price || 0) * (i.qty || 1)}</span></div>`).join('')}</div>${order.orderNote ? `<div class="mb-4 px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200">備註：${escHtml(order.orderNote)}</div>` : ''}<div class="flex justify-end gap-2.5"><button type="button" onclick="rejectOnlineOrder('${order.id}')" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-rose-600/80 text-xs font-bold">拒單</button><button type="button" onclick="acceptOnlineOrder('${order.id}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black">接單並出單</button></div></div>`).join('');
+      c.innerHTML = q.map(order => `<div class="rounded-xl bg-slate-800/90 border border-slate-700 p-4 shadow-md"><div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-700"><div class="flex items-center gap-2.5 flex-wrap"><span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-black">線上外帶</span>${order.tempCode ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-mono-num font-black">${escHtml(order.tempCode)}</span>` : ''}<span class="font-bold text-base text-white">${escHtml(order.customerName || order.phone || '現場掃碼客')}</span><span class="text-xs text-slate-400 font-mono">${escHtml(order.createdAt || '')}</span></div><div class="text-xl font-black text-amber-400 font-mono">$${order.total || 0}</div></div><div class="space-y-1 mb-4">${(order.items || []).map(i => `<div class="flex justify-between text-sm py-1 border-b border-slate-700/60 last:border-none"><span class="font-bold text-slate-100">${escHtml(i.name)}</span><span class="text-slate-300 font-mono">x${i.qty} $${(i.price || 0) * (i.qty || 1)}</span></div>`).join('')}</div>${order.orderNote ? `<div class="mb-4 px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200">備註：${escHtml(order.orderNote)}</div>` : ''}<div class="flex justify-end gap-2.5"><button type="button" onclick="rejectOnlineOrder('${order.id}')" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-rose-600/80 text-xs font-bold">拒單</button><button type="button" onclick="acceptOnlineOrder('${order.id}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black">接單並出單</button></div></div>`).join('');
     }
     function rejectOnlineOrder(id) { saveOnlineQueue(getOnlineQueue().filter(o => o.id !== id)); renderOnlineQueueList(); showToast('已移除該筆線上訂單', 'info'); }
     function acceptOnlineOrder(id) {
@@ -645,7 +652,8 @@
       const now = new Date(), formattedNum = formatOrderNum(currentOrderNumber);
       const items = (qOrder.items || []).map((i, k) => ({ uid: 'onl_' + Date.now() + '_' + k, menuId: i.menuId || 'online', name: i.name, price: i.price || 0, uberPrice: i.uberPrice ?? calcDefaultUberPrice(i.price || 0), qty: i.qty || 1, isCustomPrice: false, notes: i.note ? [i.note] : [] }));
       const totalAmount = qOrder.total || items.reduce((s, i) => s + i.price * i.qty, 0);
-      const order = { id: 'ord_' + Date.now(), orderNumber: currentOrderNumber, orderNumFormatted: formattedNum, orderType: '外帶', source: 'online_qr', items, orderNote: [qOrder.customerName, qOrder.orderNote].filter(Boolean).join(' · '), totalQty: items.reduce((s, i) => s + i.qty, 0), totalAmount, uberTotalAmount: items.reduce((s, i) => s + i.uberPrice * i.qty, 0), receivedAmount: totalAmount, changeAmount: 0, date: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 8), timestamp: now.getTime() };
+      const noteParts = [qOrder.tempCode ? `追蹤碼 ${qOrder.tempCode}` : '', qOrder.customerName, qOrder.orderNote].filter(Boolean);
+      const order = { id: 'ord_' + Date.now(), orderNumber: currentOrderNumber, orderNumFormatted: formattedNum, orderType: '外帶', source: 'online_qr', items, orderNote: noteParts.join(' · '), totalQty: items.reduce((s, i) => s + i.qty, 0), totalAmount, uberTotalAmount: items.reduce((s, i) => s + i.uberPrice * i.qty, 0), receivedAmount: totalAmount, changeAmount: 0, date: now.toISOString().slice(0, 10), time: now.toTimeString().slice(0, 8), timestamp: now.getTime() };
       ordersHistory.unshift(order); try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(ordersHistory)); } catch (e) {}
       currentOrderNumber += 1; saveOrderNumToStorage(); updateHeaderAndCartUI();
       playPosSound('checkout'); speakCheckoutOrder(order); renderReceiptPreview(order); openReceiptModal();
@@ -654,7 +662,8 @@
     }
     function seedTestOnlineOrder() {
       const q = getOnlineQueue();
-      const order = { id: 'ONL-' + Date.now(), customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] };
+      const tempCode = 'Q-' + String(Date.now()).slice(-4) + Math.floor(Math.random() * 10);
+      const order = { id: 'ONL-' + Date.now(), tempCode, customerName: '林先生 (測試)', createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: '辣椒分開包', total: 150, items: [{ name: '大腸圈', qty: 1, price: 60 }, { name: '嘴巴肉', qty: 1, price: 60 }, { name: '油豆腐', qty: 1, price: 30 }] };
       q.unshift(order);
       saveOnlineQueue(q);
       _lastAnnouncedOrderIds.add(order.id);
@@ -714,24 +723,32 @@
 
     function renderOnlineQrCode() {
       const box = document.getElementById('online-qr-box');
+      const meta = document.getElementById('online-qr-meta');
       if (!box || typeof QRCode === 'undefined') return;
-      const url = `${location.origin}${location.pathname}?order=1`;
-      box.innerHTML = '';
-      new QRCode(box, {
-        text: url,
-        width: 136,
-        height: 136,
-        correctLevel: QRCode.CorrectLevel.H
-      });
+      if (onlineQrTimer) { clearInterval(onlineQrTimer); onlineQrTimer = null; }
+      const regenerate = () => {
+        onlineQrNonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        onlineQrExpiresAt = Date.now() + QR_TTL_SECONDS * 1000;
+        const url = `${location.origin}${location.pathname}?order=1&t=${onlineQrNonce}`;
+        box.innerHTML = '';
+        new QRCode(box, { text: url, width: 136, height: 136, correctLevel: QRCode.CorrectLevel.H });
+      };
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((onlineQrExpiresAt - Date.now()) / 1000));
+        if (meta) {
+          meta.innerHTML = `<span>QR 倒數：<strong class="font-mono-num text-orange-600">${left}s</strong></span><button type="button" onclick="renderOnlineQrCode()" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800">立即刷新</button>`;
+        }
+        if (left <= 0) regenerate();
+      };
+      regenerate();
+      tick();
+      onlineQrTimer = setInterval(tick, 1000);
     }
 
     function printOnlineQrStand() {
       const url = `${location.origin}${location.pathname}?order=1`;
       const win = window.open('', '_blank', 'width=420,height=600');
-      if (!win) {
-        showToast('請允許彈出視窗以列印立牌', 'warning');
-        return;
-      }
+      if (!win) { showToast('請允許彈出視窗以列印立牌', 'warning'); return; }
       win.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${escHtml(SHOP_CONFIG.SHOP_NAME)} QR 立牌</title><script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script><style>body{font-family:'Noto Sans TC',sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f8fafc}.card{background:#fff;border:3px solid #0f172a;border-radius:24px;padding:28px;width:320px;text-align:center}.badge{display:inline-block;background:#ea580c;color:#fff;font-weight:900;padding:4px 14px;border-radius:999px;font-size:13px}h1{margin:12px 0 6px;font-size:26px;font-weight:900}p{margin:0 0 16px;color:#475569;font-size:13px}#qr{display:flex;justify-content:center}.url{margin-top:12px;font-size:11px;color:#64748b;word-break:break-all}</style></head><body><div class="card"><span class="badge">免抽成掃碼點餐</span><h1>${escHtml(SHOP_CONFIG.SHOP_NAME)}</h1><p>手機掃描即可線上點餐，送單直達櫃台</p><div id="qr"></div><div class="url">${escHtml(url)}</div></div><script>new QRCode(document.getElementById('qr'),{text:${JSON.stringify(url)},width:220,height:220,correctLevel:QRCode.CorrectLevel.H});setTimeout(()=>window.print(),400);<\/script></body></html>`);
       win.document.close();
     }
@@ -747,24 +764,71 @@
       renderOnlineCart();
       renderOnlineQrCode();
     }
-    function addOnlineCartItem(menuId) { const m = menuItems.find(x => x.id === menuId); if (!m) return; const f = onlineCart.find(i => i.menuId === menuId); if (f) f.qty += 1; else onlineCart.push({ menuId: m.id, name: m.name, price: m.price, uberPrice: m.uberPrice, qty: 1, note: '' }); playPosSound('add'); renderOnlineCart(); }
-    function renderOnlineCart() { const l = document.getElementById('online-cart-list'), t = document.getElementById('online-cart-total'); const sum = onlineCart.reduce((s, i) => s + i.price * i.qty, 0); if (t) t.textContent = '$' + sum; if (!l) return; if (!onlineCart.length) { l.innerHTML = '<div class="text-slate-400 text-center py-6">尚未選擇餐點</div>'; return; } l.innerHTML = onlineCart.map((i, idx) => `<div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="font-bold">${escHtml(i.name)} × ${i.qty}</span><div class="flex items-center gap-1.5"><span class="font-mono-num text-slate-700">$${i.price * i.qty}</span><button type="button" onclick="onlineCart.splice(${idx},1);renderOnlineCart();" class="text-rose-600 font-black px-1">×</button></div></div>`).join(''); }
+    function addOnlineCartItem(menuId) {
+      resetCustomerOrderCard(false);
+      const m = menuItems.find(x => x.id === menuId); if (!m) return;
+      const f = onlineCart.find(i => i.menuId === menuId); if (f) f.qty += 1; else onlineCart.push({ menuId: m.id, name: m.name, price: m.price, uberPrice: m.uberPrice, qty: 1, note: '' });
+      playPosSound('add'); renderOnlineCart();
+    }
+    function renderOnlineCart() {
+      const l = document.getElementById('online-cart-list'), t = document.getElementById('online-cart-total');
+      const sum = onlineCart.reduce((s, i) => s + i.price * i.qty, 0); if (t) t.textContent = '$' + sum; if (!l) return;
+      const card = document.getElementById('online-order-receipt-card');
+      const cardVisible = card && !card.classList.contains('hidden');
+      if (!onlineCart.length) { l.innerHTML = cardVisible ? '' : '<div class="text-slate-400 text-center py-6">尚未選擇餐點</div>'; return; }
+      l.innerHTML = onlineCart.map((i, idx) => `<div class="flex items-center justify-between py-1.5 border-b border-slate-100"><span class="font-bold">${escHtml(i.name)} × ${i.qty}</span><div class="flex items-center gap-1.5"><span class="font-mono-num text-slate-700">$${i.price * i.qty}</span><button type="button" onclick="onlineCart.splice(${idx},1);renderOnlineCart();" class="text-rose-600 font-black px-1">×</button></div></div>`).join('');
+    }
+    function showCustomerOrderSuccess(order) {
+      const card = document.getElementById('online-order-receipt-card'); if (!card) return;
+      const itemsText = (order.items || []).map(i => `${escHtml(i.name)} × ${i.qty}`).join('、');
+      card.className = 'p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-500 space-y-2.5';
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-black">訂單已送出</span>
+          <span class="text-[11px] font-mono-num text-emerald-900">${escHtml(order.createdAt || '')}</span>
+        </div>
+        <div class="text-center py-1">
+          <div class="text-xs font-bold text-slate-600">您的暫時追蹤碼</div>
+          <div class="font-mono-num font-black text-3xl text-slate-900 tracking-wider mt-0.5">${escHtml(order.tempCode)}</div>
+          <div class="text-[11px] text-slate-600 mt-1">櫃台接單後將配發正式取餐號，請留意叫號</div>
+        </div>
+        <div class="text-xs text-slate-700 bg-white/80 rounded-xl p-2.5 border border-emerald-200 space-y-1">
+          <div class="flex justify-between font-bold"><span>稱呼</span><span>${escHtml(order.customerName || 'QR 掃碼客')}</span></div>
+          <div class="flex justify-between font-bold"><span>合計</span><span class="font-mono-num text-orange-600">$${order.total || 0}</span></div>
+          <div class="text-[11px] text-slate-500 break-words">明細：${itemsText}</div>
+          ${order.orderNote ? `<div class="text-[11px] text-rose-700 font-bold">備註：${escHtml(order.orderNote)}</div>` : ''}
+        </div>
+        <button type="button" onclick="resetCustomerOrderCard(true)" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">繼續點下一單</button>
+      `;
+    }
+    function resetCustomerOrderCard(rerender = true) {
+      const card = document.getElementById('online-order-receipt-card');
+      if (card) { card.className = 'hidden'; card.innerHTML = ''; }
+      if (rerender) renderOnlineCart();
+    }
     function submitOnlineOrder() {
       if (!onlineCart.length) { showToast('請先加入餐點', 'warning'); return; }
-      const name = (document.getElementById('online-customer-name')?.value || '').trim(), phone = (document.getElementById('online-customer-phone')?.value || '').trim(), note = (document.getElementById('online-order-note')?.value || '').trim(), total = onlineCart.reduce((s, i) => s + i.price * i.qty, 0), q = getOnlineQueue();
-      const order = { id: 'ONL-' + Date.now(), customerName: [name, phone ? `(${phone})` : ''].filter(Boolean).join(' ') || 'QR 掃碼客', phone, createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(), orderNote: note, total, items: onlineCart.map(i => ({ ...i })) };
-      q.unshift(order);
-      saveOnlineQueue(q);
-      _lastAnnouncedOrderIds.add(order.id);
-      _lastKnownQueueCount = q.length;
+      const name = (document.getElementById('online-customer-name')?.value || '').trim();
+      const phone = (document.getElementById('online-customer-phone')?.value || '').trim();
+      const note = (document.getElementById('online-order-note')?.value || '').trim();
+      const total = onlineCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const q = getOnlineQueue();
+      const tempCode = 'Q-' + String(Date.now()).slice(-4) + Math.floor(Math.random() * 10);
+      const order = {
+        id: 'ONL-' + Date.now(), tempCode,
+        customerName: [name, phone ? `(${phone})` : ''].filter(Boolean).join(' ') || 'QR 掃碼客',
+        phone, createdAt: new Date().toTimeString().slice(0, 5), timestamp: Date.now(),
+        orderNote: note, total, items: onlineCart.map(i => ({ ...i }))
+      };
+      q.unshift(order); saveOnlineQueue(q);
+      _lastAnnouncedOrderIds.add(order.id); _lastKnownQueueCount = q.length;
       broadcastNewOrderAlert(q);
       onlineCart = [];
-      document.getElementById('online-customer-name').value = '';
-      document.getElementById('online-customer-phone').value = '';
-      document.getElementById('online-order-note').value = '';
+      ['online-customer-name', 'online-customer-phone', 'online-order-note'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      showCustomerOrderSuccess(order);
       renderOnlineCart();
       playPosSound('checkout');
-      showToast('已送出線上訂單！請等候叫號取餐', 'success');
+      showToast(`已送出！追蹤碼 ${tempCode}`, 'success');
     }
     function copyOnlineShareUrl() { const url = `${location.origin}${location.pathname}?order=1`; navigator.clipboard?.writeText(url).catch(() => {}); showToast('已複製線上點餐連結', 'success'); }
 
@@ -776,16 +840,12 @@
     function changeCartItemQty(uid, delta) { const i = cart.findIndex(x => x.uid === uid); if (i === -1) return; cart[i].qty += delta; if (cart[i].qty <= 0) cart.splice(i, 1); renderMenuGrid(); updateHeaderAndCartUI(); }
     function clearCart() { cart = []; orderNote = ''; renderMenuGrid(); updateHeaderAndCartUI(); showToast('已清空點單', 'info'); }
     function renderMenuGrid() {
-      const grid = document.getElementById('menu-grid');
-      if (!grid) return;
+      const grid = document.getElementById('menu-grid'); if (!grid) return;
       const src = menuItems.length ? menuItems : DEFAULT_MENU;
       const filtered = currentCategory === '全部' ? src : src.filter(m => m.category === currentCategory);
-      let html = currentCategory === '客製化'
-        ? `<div onclick="openCustomCutModal(null)" class="col-span-2 bg-amber-50 border-2 border-dashed border-amber-400 rounded-2xl p-3 flex flex-col justify-between cursor-pointer min-w-0">${menuCardHTML('客製切盤 · 自訂品項與金額', '客製化', '輸入金額')}</div>`
-        : '';
+      let html = currentCategory === '客製化' ? `<div onclick="openCustomCutModal(null)" class="col-span-2 bg-amber-50 border-2 border-dashed border-amber-400 rounded-2xl p-3 flex flex-col justify-between cursor-pointer min-w-0">${menuCardHTML('客製切盤 · 自訂品項與金額', '客製化', '輸入金額')}</div>` : '';
       html += filtered.map(item => {
-        const q = getCartItemQtyForMenu(item.id);
-        const u = item.uberPrice ?? calcDefaultUberPrice(item.price);
+        const q = getCartItemQtyForMenu(item.id), u = item.uberPrice ?? calcDefaultUberPrice(item.price);
         return `<div class="bg-white rounded-2xl border ${q > 0 ? 'border-orange-400 ring-1 ring-orange-300' : 'border-slate-200'} p-2.5 flex flex-col justify-between relative min-w-0 overflow-visible">${q > 0 ? `<span class="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-red-600 text-white font-mono-num font-black text-xs flex items-center justify-center shadow">${q}</span>` : ''}<div>${menuCardHTML(item.name, item.category, item.price)}<div class="flex items-center justify-between gap-1 text-[11px] font-mono-num"><span class="font-bold text-emerald-700">Uber $${u}</span>${item.popular ? '<span class="font-black text-orange-600">主打</span>' : ''}</div></div><div class="mt-2 flex items-center justify-between gap-1"><button type="button" onclick="openCustomCutModal('${item.id}')" class="px-2 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs shrink-0">切金額</button><div class="flex items-center gap-1 shrink-0">${q > 0 ? `<button type="button" onclick="addMenuItemToCart('${item.id}',-1)" class="w-7 h-7 rounded-xl bg-red-50 text-red-600 border border-red-200 font-black flex items-center justify-center">-</button>` : ''}<button type="button" onclick="addMenuItemToCart('${item.id}',1)" class="w-7 h-7 rounded-xl bg-slate-900 text-white font-black flex items-center justify-center">+</button></div></div></div>`;
       }).join('');
       grid.innerHTML = html || '<div class="col-span-full text-center text-slate-400 py-10 text-sm font-bold">此分類尚無餐點</div>';
